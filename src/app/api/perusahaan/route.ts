@@ -10,11 +10,12 @@ export async function GET() {
       success: true,
       data
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error('API Perusahaan Error:', error);
+    const errorMessage = error instanceof Error ? error.message : "Internal Server Error";
     return NextResponse.json({
       success: false,
-      message: error.message
+      message: errorMessage
     }, { status: 500 });
   }
 }

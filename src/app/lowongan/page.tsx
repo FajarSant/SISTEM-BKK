@@ -7,14 +7,12 @@ import {
   Filter,
   Building2,
   Sparkles,
-  ArrowRight,
   Clock,
   Briefcase,
   ChevronRight
 } from "lucide-react";
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,13 +26,67 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { motion, AnimatePresence, Variants } from "framer-motion";
 import Navbar from "@/components/Navbar";
 
+// --- Framer Motion Variants dengan Tipe Data yang Benar ---
+const containerVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1
+    }
+  }
+};
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 20, scale: 0.95 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      type: "spring",
+      stiffness: 100,
+      damping: 15
+    }
+  },
+  exit: {
+    opacity: 0,
+    scale: 0.9,
+    transition: { duration: 0.2 }
+  }
+};
+
+interface Lowongan {
+  id: string;
+  judul: string;
+  jenis: string;
+  lokasi: string;
+  gaji_min?: number;
+  created_at: string;
+  perusahaan?: {
+    nama: string;
+  };
+}
+
 export default function LowonganPage() {
-  const [lowongan, setLowongan] = useState<any[]>([]);
+  const [lowongan, setLowongan] = useState<Lowongan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+
+  // State untuk Debounce
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterJenis, setFilterJenis] = useState<string[]>([]);
+
+  // Implementasi Debounce
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   useEffect(() => {
     fetchData();
@@ -49,7 +101,7 @@ export default function LowonganPage() {
         setLowongan(json.data || []);
       }
     } catch (error) {
-      console.error("Failed to fetch lowongan:", error);
+      console.error("Fetch error:", error);
     } finally {
       setLoading(false);
     }
@@ -62,29 +114,35 @@ export default function LowonganPage() {
   };
 
   const filteredData = lowongan.filter((item) =>
-    (item.judul.toLowerCase().includes(search.toLowerCase()) ||
-      item.perusahaan?.nama?.toLowerCase().includes(search.toLowerCase())) &&
+    (item.judul.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      item.perusahaan?.nama?.toLowerCase().includes(debouncedSearch.toLowerCase())) &&
     (filterJenis.length === 0 || filterJenis.includes(item.jenis))
   );
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-sans">
+    <div className="min-h-screen bg-slate-50 font-sans">
       <Navbar />
 
       {/* Hero Header */}
-      <section className="bg-white dark:bg-slate-900 border-b relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-1/3 h-full bg-primary/5 blur-3xl"></div>
+      <section className="bg-white border-b relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-1/3 h-full bg-blue-500/5 blur-3xl"></div>
         <div className="container mx-auto px-6 py-16 relative z-10">
-          <Badge variant="outline" className="mb-4 py-1 px-4 border-primary/20 text-primary bg-primary/5 font-black uppercase tracking-widest text-[10px] rounded-full">
-            <Sparkles className="w-3 h-3 mr-2" />
-            Eksplorasi Karir SMK
-          </Badge>
-          <h1 className="text-4xl md:text-5xl font-black tracking-tight mb-4 text-slate-900 dark:text-white">
-            Temukan Peluang <span className="text-primary italic">Terbaikmu</span>
-          </h1>
-          <p className="text-slate-500 max-w-xl font-medium">
-            Mulai karir profesionalmu bersama ratusan mitra industri terpercaya yang siap menyerap talenta terbaik lulusan SMK.
-          </p>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <Badge className="mb-4 py-1.5 px-4 bg-blue-600/5 text-blue-600 border-none font-black uppercase tracking-widest text-[10px] rounded-full">
+              <Sparkles className="w-3 h-3 mr-2" />
+              Eksplorasi Karir SMK
+            </Badge>
+            <h1 className="text-4xl md:text-5xl font-black tracking-tight mb-4 text-slate-900 leading-tight">
+              Temukan Peluang <span className="text-blue-600 italic">Terbaikmu</span>
+            </h1>
+            <p className="text-slate-500 max-w-xl font-medium leading-relaxed">
+              Mulai karir profesionalmu bersama ratusan mitra industri terpercaya yang siap menyerap talenta terbaik lulusan SMK.
+            </p>
+          </motion.div>
         </div>
       </section>
 
@@ -92,27 +150,29 @@ export default function LowonganPage() {
         <div className="grid lg:grid-cols-4 gap-10">
 
           {/* Filters Sidebar */}
-          <aside className="lg:col-span-1 space-y-6">
-            <Card className="rounded-[2rem] border-none shadow-sm overflow-hidden bg-white dark:bg-slate-900 sticky top-24">
-              <CardHeader className="pb-4 border-b border-slate-50 dark:border-slate-800">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                    <Filter className="w-4 h-4" /> Filter Pencarian
-                  </CardTitle>
-                </div>
+          <aside className="lg:col-span-1">
+            <Card className="rounded-[2rem] border-none shadow-sm bg-white sticky top-24 overflow-hidden">
+              <CardHeader className="p-6 border-b border-slate-50">
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                  <Filter className="w-4 h-4" /> Filter Pencarian
+                </CardTitle>
               </CardHeader>
-              <CardContent className="pt-8 space-y-8">
+              <CardContent className="p-6 space-y-8">
                 <div className="space-y-4">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-900 dark:text-slate-100">Tipe Pekerjaan</h4>
+                  <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-900">Tipe Pekerjaan</h4>
                   <div className="space-y-3">
                     {['FULLTIME', 'PARTTIME', 'INTERNSHIP', 'CONTRACT'].map((type) => (
-                      <div key={type} className="flex items-center group cursor-pointer" onClick={() => toggleJenis(type)}>
+                      <div
+                        key={type}
+                        className="flex items-center group cursor-pointer"
+                        onClick={() => toggleJenis(type)}
+                      >
                         <Checkbox
                           id={type}
                           checked={filterJenis.includes(type)}
                           className="w-4 h-4 rounded-lg border-slate-200"
                         />
-                        <label className="ml-3 text-sm font-bold text-slate-500 group-hover:text-primary transition-colors cursor-pointer uppercase tracking-tight">
+                        <label className="ml-3 text-sm font-bold text-slate-500 group-hover:text-blue-600 transition-colors cursor-pointer uppercase tracking-tight">
                           {type}
                         </label>
                       </div>
@@ -121,9 +181,9 @@ export default function LowonganPage() {
                 </div>
 
                 <div className="space-y-4 pt-4">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-900 dark:text-slate-100">Wilayah</h4>
+                  <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-900">Wilayah</h4>
                   <Select>
-                    <SelectTrigger className="w-full bg-slate-50 dark:bg-slate-800 border-none rounded-2xl font-bold text-xs h-14 shadow-inner px-4">
+                    <SelectTrigger className="w-full bg-slate-50 border-none rounded-2xl font-bold text-xs h-14 px-4">
                       <SelectValue placeholder="Pilih Lokasi" />
                     </SelectTrigger>
                     <SelectContent className="rounded-2xl border-slate-100 shadow-2xl">
@@ -139,109 +199,115 @@ export default function LowonganPage() {
 
           {/* Main Content Area */}
           <main className="lg:col-span-3 space-y-8">
-            {/* Search Bar */}
+            {/* Search Bar with Loading Indicator */}
             <div className="relative group">
-              <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors w-5 h-5 z-10" />
+              <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors w-5 h-5 z-10" />
               <Input
                 placeholder="Cari posisi atau perusahaan..."
-                className="h-16 pl-16 pr-6 rounded-[1.5rem] border-none bg-white dark:bg-slate-900 shadow-sm focus-visible:ring-primary/20 text-lg font-medium"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                className="h-16 pl-16 pr-12 rounded-2xl border-none bg-white shadow-sm focus-visible:ring-blue-600/20 text-lg font-medium"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
               />
+              {searchTerm !== debouncedSearch && (
+                <div className="absolute right-6 top-1/2 -translate-y-1/2">
+                  <div className="w-4 h-4 border-2 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
+                </div>
+              )}
             </div>
 
             {/* List Results */}
-            <div className="grid gap-6">
+            <motion.div
+              className="grid gap-6"
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+            >
               {loading ? (
-                // REFINED SKELETON LOADING
                 Array.from({ length: 4 }).map((_, i) => (
-                  <Card key={i} className="border-none rounded-[2.5rem] p-8 shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
-                    <div className="flex flex-col md:flex-row gap-8 items-start md:items-center">
-                      {/* Logo Skeleton */}
-                      <Skeleton className="w-20 h-20 rounded-2xl shrink-0" />
-
-                      {/* Content Skeleton */}
-                      <div className="flex-1 space-y-4 w-full min-w-0">
-                        <div className="flex items-center gap-3">
-                          <Skeleton className="h-5 w-20 rounde                      d-full" />
-                          <Skeleton className="h-4 w-24 rounded-full" />
-                        </div>
-                        <Skeleton className="h-8 w-3/4 rounded-xl" />
-                        <div className="flex flex-wrap gap-6">
-                          <Skeleton className="h-4 w-32 rounded-lg" />
-                          <Skeleton className="h-4 w-28 rounded-lg" />
-                          <Skeleton className="h-4 w-40 rounded-lg" />
-                        </div>
-                      </div>
-
-                      {/* Action Button Skeleton */}
-                      <div className="hidden md:block">
-                        <Skeleton className="w-24 h-10 rounded-xl" />
+                  <Card key={i} className="border-none rounded-[2.5rem] p-8 shadow-sm bg-white animate-pulse">
+                    <div className="flex flex-col md:flex-row gap-8 items-center">
+                      <Skeleton className="w-20 h-20 rounded-2xl bg-slate-100 shrink-0" />
+                      <div className="flex-1 space-y-3 w-full">
+                        <Skeleton className="h-4 w-1/4 rounded-full bg-slate-100" />
+                        <Skeleton className="h-8 w-3/4 rounded-xl bg-slate-100" />
+                        <Skeleton className="h-4 w-1/2 rounded-lg bg-slate-100" />
                       </div>
                     </div>
                   </Card>
                 ))
-              ) : filteredData.length > 0 ? (
-                filteredData.map((job) => (
-                  <Link key={job.id} href={`/lowongan/${job.id}`}>
-                    <Card className="group border-none rounded-[2.5rem] p-8 shadow-sm hover:shadow-2xl hover:shadow-primary/5 bg-white dark:bg-slate-900 transition-all duration-500 relative overflow-hidden border border-transparent hover:border-primary/10">
-                      <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:scale-150 transition-transform duration-700"></div>
-
-                      <div className="flex flex-col md:flex-row gap-8 items-start relative z-10">
-                        {/* Company Avatar */}
-                        <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-2xl flex items-center justify-center font-black text-2xl text-primary shrink-0 group-hover:scale-110 transition-transform duration-500 shadow-inner border border-slate-100 dark:border-slate-700">
-                          {job.perusahaan?.nama?.substring(0, 2).toUpperCase()}
-                        </div>
-
-                        <div className="flex-1 min-w-0 space-y-4">
-                          <div className="flex items-center gap-3">
-                            <Badge className="bg-primary/5 text-primary border-none font-black uppercase tracking-widest text-[9px] py-1.5 px-4 rounded-full">
-                              {job.jenis}
-                            </Badge>
-                            <span className="text-slate-400 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5 text-primary/60" /> {new Date(job.created_at).toLocaleDateString('id-ID')}
-                            </span>
-                          </div>
-
-                          <h3 className="text-2xl font-black text-slate-900 dark:text-white truncate group-hover:text-primary transition-colors duration-300 tracking-tight">
-                            {job.judul}
-                          </h3>
-
-                          <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-slate-500 font-bold text-xs uppercase tracking-widest">
-                            <div className="flex items-center gap-2">
-                              <Building2 className="w-4 h-4 text-primary/60" />
-                              {job.perusahaan?.nama}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="w-4 h-4 text-primary/60" />
-                              {job.lokasi}
-                            </div>
-                            {job.gaji_min && (
-                              <div className="flex items-center gap-2 text-emerald-600">
-                                <Briefcase className="w-4 h-4" />
-                                Rp {job.gaji_min.toLocaleString()}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-primary font-black uppercase tracking-widest text-[10px] self-center group-hover:translate-x-2 transition-transform hidden md:flex">
-                          Detail <ChevronRight className="w-5 h-5" />
-                        </div>
-                      </div>
-                    </Card>
-                  </Link>
-                ))
               ) : (
-                <Card className="border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-[3rem] p-24 text-center bg-transparent">
-                  <div className="bg-white dark:bg-slate-900 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-8 shadow-sm">
-                    <Search className="w-10 h-10 text-slate-200" />
-                  </div>
-                  <h4 className="text-2xl font-black mb-2 text-slate-900 dark:text-white tracking-tight">Hasil Tidak Ditemukan</h4>
-                  <p className="text-slate-500 font-medium">Coba gunakan kata kunci pencarian yang berbeda.</p>
-                </Card>
+                <AnimatePresence mode="popLayout">
+                  {filteredData.length > 0 ? (
+                    filteredData.map((job) => (
+                      <motion.div
+                        key={job.id}
+                        variants={itemVariants}
+                        layout
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                      >
+                        <Link href={`/lowongan/${job.id}`}>
+                          <Card className="group border-none rounded-[2.5rem] p-8 shadow-sm hover:shadow-2xl hover:shadow-blue-600/5 bg-white transition-all duration-500 relative overflow-hidden border border-transparent hover:border-blue-600/10">
+                            <div className="flex flex-col md:flex-row gap-8 items-center relative z-10">
+                              <div className="w-20 h-20 bg-slate-50 rounded-2xl flex items-center justify-center font-black text-2xl text-blue-600 shrink-0 group-hover:scale-110 transition-transform duration-500 border border-slate-100">
+                                {job.perusahaan?.nama?.substring(0, 2).toUpperCase()}
+                              </div>
+
+                              <div className="flex-1 min-w-0 space-y-4">
+                                <div className="flex items-center gap-3">
+                                  <Badge className="bg-blue-600/5 text-blue-600 border-none font-black uppercase tracking-widest text-[9px] py-1.5 px-4 rounded-full">
+                                    {job.jenis}
+                                  </Badge>
+                                  <span className="text-slate-400 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
+                                    <Clock className="w-3.5 h-3.5" />
+                                    {new Date(job.created_at).toLocaleDateString('id-ID')}
+                                  </span>
+                                </div>
+
+                                <h3 className="text-2xl font-black text-slate-900 truncate group-hover:text-blue-600 transition-colors duration-300 tracking-tight">
+                                  {job.judul}
+                                </h3>
+
+                                <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-slate-500 font-bold text-xs uppercase tracking-widest">
+                                  <div className="flex items-center gap-2">
+                                    <Building2 className="w-4 h-4 text-blue-600/40" />
+                                    {job.perusahaan?.nama}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <MapPin className="w-4 h-4 text-blue-600/40" />
+                                    {job.lokasi}
+                                  </div>
+                                  {job.gaji_min && (
+                                    <div className="flex items-center gap-2 text-emerald-600">
+                                      <Briefcase className="w-4 h-4" />
+                                      Rp {job.gaji_min.toLocaleString()}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="hidden md:flex items-center gap-2 text-blue-600 font-black uppercase tracking-widest text-[10px] group-hover:translate-x-2 transition-transform">
+                                Detail <ChevronRight className="w-5 h-5" />
+                              </div>
+                            </div>
+                          </Card>
+                        </Link>
+                      </motion.div>
+                    ))
+                  ) : (
+                    <motion.div
+                      variants={itemVariants}
+                      className="p-20 rounded-[3rem] border-2 border-dashed border-slate-100 text-center bg-white"
+                    >
+                      <Search className="w-12 h-12 text-slate-200 mx-auto mb-6" />
+                      <h4 className="text-2xl font-black text-slate-900 mb-2">Hasil Tidak Ditemukan</h4>
+                      <p className="text-slate-500 font-medium">Coba gunakan kata kunci pencarian yang berbeda.</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               )}
-            </div>
+            </motion.div>
           </main>
         </div>
       </div>

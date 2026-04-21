@@ -37,7 +37,8 @@ export async function POST(request: Request) {
     if (error) throw error;
 
     return NextResponse.json({ success: true, action: 'added' });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Internal Server Error";
+    return NextResponse.json({ success: false, message: errorMessage }, { status: 500 });
   }
 }

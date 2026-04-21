@@ -16,7 +16,6 @@ import {
   Sparkles,
   Star,
   CheckCircle2,
-  HelpCircle,
   FileText,
   UserCheck,
   Search,
@@ -36,18 +35,26 @@ import {
   CardDescription,
   CardFooter
 } from "@/components/ui/card";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import Navbar from "@/components/Navbar";
 
+interface Perusahaan {
+  nama: string;
+}
+
+interface Lowongan {
+  id: string;
+  judul: string;
+  jenis: string;
+  lokasi: string;
+  gaji_min?: number;
+  created_at: string;
+  perusahaan?: Perusahaan;
+}
+
 export default function Home() {
-  const [recentJobs, setRecentJobs] = useState<any[]>([]);
+  const [recentJobs, setRecentJobs] = useState<Lowongan[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -70,7 +77,7 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 font-sans">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 font-sans">
       <Navbar />
 
       <main className="flex-1">
@@ -85,8 +92,8 @@ export default function Home() {
               className="object-cover object-center"
               priority
             />
-            {/* Dark/Light Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/80 to-slate-900/40 dark:from-slate-950 dark:via-slate-950/90 dark:to-slate-950/60" />
+            {/* Overlay */}
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/80 to-slate-900/40" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
           </div>
 
@@ -147,14 +154,36 @@ export default function Home() {
             </motion.div>
           </div>
         </section>
+        {/* Partners Section - Right after Hero for Social Proof */}
+        <section className="py-12 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white">
+          <div className="container mx-auto px-6">
+            <p className="text-center text-[10px] font-bold text-slate-400 uppercase tracking-[0.3em] mb-10">
+              Bekerja Sama Dengan Institusi Terkemuka
+            </p>
+            <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-60">
+              {['PT. Astra International', 'PT. United Tractors', 'PT. Telkom Indonesia', 'PT. PLN (Persero)', 'PT. Pertamina'].map((partner, i) => (
+                <motion.span
+                  key={partner}
+                  initial={{ opacity: 0, y: 10 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: i * 0.1 }}
+                  className="text-lg font-black tracking-tighter text-slate-400 hover:text-primary transition-all duration-300 cursor-default"
+                >
+                  {partner}
+                </motion.span>
+              ))}
+            </div>
+          </div>
+        </section>
         {/* Testimonials Section */}
-        <section className="py-20 border-b border-slate-100 dark:border-slate-800">
+        <section className="py-20 border-b border-slate-100 bg-gradient-to-tr from-white via-slate-50/50 to-blue-50/20">
           <div className="container mx-auto px-6">
             <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
               <Badge variant="secondary" className="mx-auto w-fit px-4 py-1.5 text-[10px] font-black uppercase tracking-widest">
                 Kisah Sukses
               </Badge>
-              <h2 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-900 to-slate-600">
                 Apa Kata Mereka?
               </h2>
             </div>
@@ -166,7 +195,7 @@ export default function Home() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8 }}
               >
-                <Card className="rounded-[2rem] border-none bg-slate-50 dark:bg-slate-800/50 p-8 relative overflow-hidden group h-full">
+                <Card className="rounded-[2rem] border-none bg-white p-8 relative overflow-hidden group h-full shadow-sm">
                   <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/5 rounded-full blur-2xl group-hover:scale-150 transition-transform" />
                   <div className="relative z-10 space-y-6">
                     <div className="flex gap-1">
@@ -174,7 +203,7 @@ export default function Home() {
                         <Star key={i} className="w-4 h-4 fill-primary text-primary" />
                       ))}
                     </div>
-                    <blockquote className="text-lg font-medium leading-relaxed italic text-slate-700 dark:text-slate-300">
+                    <blockquote className="text-lg font-medium leading-relaxed italic text-slate-700">
                       "BKK SMK memberikan kemudahan yang luar biasa dalam mencari kandidat
                       lulusan terbaik. Sistemnya yang terintegrasi membantu kami melakukan
                       screening dengan lebih cepat dan akurat."
@@ -184,8 +213,8 @@ export default function Home() {
                         HP
                       </div>
                       <div>
-                        <p className="font-bold text-slate-900 dark:text-white">Bpk. Heru Prasetyo</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-widest">
+                        <p className="font-bold text-slate-900">Bpk. Heru Prasetyo</p>
+                        <p className="text-xs text-slate-500 font-medium uppercase tracking-widest">
                           HR Manager — PT. Manufaktur Indonesia
                         </p>
                       </div>
@@ -200,7 +229,7 @@ export default function Home() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
               >
-                <Card className="rounded-[2rem] bg-primary text-white p-8 relative overflow-hidden group h-full">
+                <Card className="rounded-[2rem] bg-primary text-white p-8 relative overflow-hidden group h-full shadow-xl shadow-primary/20">
                   <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/5 rounded-full blur-2xl group-hover:scale-150 transition-transform" />
                   <div className="relative z-10 space-y-6">
                     <div className="flex gap-1">
@@ -232,18 +261,18 @@ export default function Home() {
         </section>
 
         {/* How It Works Section */}
-        <section className="py-20 bg-slate-50 dark:bg-slate-900/50">
+        <section className="py-20 bg-gradient-to-b from-slate-50 via-white to-slate-50 border-b border-slate-100">
           <div className="container mx-auto px-6">
             <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
               <Badge variant="secondary" className="mx-auto w-fit px-4 py-1.5 text-[10px] font-black uppercase tracking-widest">
                 Langkah Mudah
               </Badge>
-              <h2 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-3xl md:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-900 to-slate-600">
                 Bagaimana Cara Memulai?
               </h2>
             </div>
 
-            <div className="grid md:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
               {[
                 { step: "01", title: "Registrasi", desc: "Buat akun alumni dengan data diri dan riwayat sekolah yang valid.", icon: Users },
                 { step: "02", title: "Lengkapi Profil", desc: "Unggah CV, portofolio, dan sertifikat kompetensi terbaikmu.", icon: FileText },
@@ -259,15 +288,15 @@ export default function Home() {
                   className="group text-center"
                 >
                   <div className="relative mb-6 inline-block">
-                    <div className="w-20 h-20 bg-white dark:bg-slate-800 rounded-2xl flex items-center justify-center text-primary shadow-sm border border-slate-100 dark:border-slate-700 group-hover:bg-primary group-hover:text-white transition-all duration-300 mx-auto">
+                    <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center text-primary shadow-sm border border-slate-100 group-hover:bg-primary group-hover:text-white transition-all duration-300 mx-auto">
                       <item.icon className="w-8 h-8" />
                     </div>
                     <div className="absolute -top-3 -right-3 w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center text-primary font-black text-sm">
                       {item.step}
                     </div>
                   </div>
-                  <h4 className="text-xl font-bold mb-2 text-slate-900 dark:text-white">{item.title}</h4>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{item.desc}</p>
+                  <h4 className="text-xl font-bold mb-2 text-slate-900">{item.title}</h4>
+                  <p className="text-sm text-slate-500 leading-relaxed">{item.desc}</p>
                 </motion.div>
               ))}
             </div>
@@ -275,14 +304,14 @@ export default function Home() {
         </section>
 
         {/* Recent Jobs Preview */}
-        <section className="py-20">
+        <section className="py-20 bg-white">
           <div className="container mx-auto px-6">
             <div className="flex flex-col md:flex-row justify-between items-end gap-6 mb-12">
               <div className="space-y-4">
                 <Badge variant="secondary" className="w-fit px-4 py-1.5 text-[10px] font-black uppercase tracking-widest">
                   Peluang Terbaru
                 </Badge>
-                <h2 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+                <h2 className="text-3xl md:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-slate-900 to-slate-600">
                   Lowongan Kerja Terkini
                 </h2>
               </div>
@@ -293,7 +322,7 @@ export default function Home() {
               </Button>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {loading ? (
                 Array.from({ length: 3 }).map((_, i) => (
                   <Card key={i} className="rounded-2xl border-none shadow-sm overflow-hidden animate-pulse">
@@ -317,15 +346,15 @@ export default function Home() {
                 recentJobs.map((job, i) => (
                   <motion.div
                     key={job.id}
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true }}
                     transition={{ duration: 0.5, delay: i * 0.1 }}
                   >
-                    <Card className="group rounded-2xl border-none shadow-sm hover:shadow-xl transition-all overflow-hidden h-full">
+                    <Card className="group rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden h-full bg-white">
                       <CardHeader className="pb-4">
                         <div className="flex justify-between items-start">
-                          <div className="w-12 h-12 bg-slate-50 dark:bg-slate-800 rounded-xl flex items-center justify-center font-black text-primary text-lg">
+                          <div className="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center font-black text-primary text-lg">
                             {job.perusahaan?.nama?.substring(0, 2).toUpperCase() || '??'}
                           </div>
                           <Badge variant="outline" className="text-[10px] font-black uppercase tracking-widest">
@@ -341,7 +370,7 @@ export default function Home() {
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="pb-6">
-                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
                           <MapPin className="w-3.5 h-3.5" />
                           {job.lokasi}
                         </div>
@@ -363,96 +392,68 @@ export default function Home() {
           </div>
         </section>
 
-        {/* FAQ Section */}
-        <section className="py-20 bg-slate-50 dark:bg-slate-900/50">
+        {/* Double CTA Section */}
+        <section className="py-20">
           <div className="container mx-auto px-6">
-            <div className="grid lg:grid-cols-2 gap-16 items-start">
-              <div className="space-y-8 sticky top-24">
-                <div className="space-y-4">
-                  <Badge variant="secondary" className="w-fit px-4 py-1.5 text-[10px] font-black uppercase tracking-widest">
-                    Tanya Jawab
-                  </Badge>
-                  <h2 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-                    Sering Ditanyakan
-                  </h2>
-                  <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Punya pertanyaan seputar BKK SMK? Kami telah merangkum beberapa
-                    jawaban untuk membantumu memahami layanan kami lebih baik.
-                  </p>
-                </div>
-
-                <Card className="border-primary/20 bg-primary/5 rounded-2xl">
-                  <CardContent className="flex gap-4 p-6">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
-                      <HelpCircle className="h-5 w-5" />
-                    </div>
-                    <div className="space-y-2">
-                      <h4 className="font-bold text-slate-900 dark:text-white">Butuh bantuan lebih?</h4>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Tim kami siap membantu menjawab pertanyaan teknis lainnya.
-                      </p>
-                      <Button variant="link" className="h-auto p-0 font-bold text-primary gap-1">
-                        Hubungi Kami <ArrowRight className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
+            <div className="grid md:grid-cols-2 gap-8">
+              {/* Alumni CTA */}
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, x: -30 }}
+                whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.8 }}
-                className="max-w-3xl mx-auto"
+                className="relative overflow-hidden rounded-[2.5rem] bg-primary p-10 text-white group"
               >
-                <Accordion className="w-full">
-                  {[
-                    { q: "Apakah pendaftaran berbayar?", a: "Tidak, seluruh proses pendaftaran dan pencarian kerja di BKK SMK 100% gratis untuk alumni SMK." },
-                    { q: "Bagaimana cara verifikasi perusahaan?", a: "Setiap perusahaan yang mendaftar melewati proses verifikasi dokumen resmi oleh tim admin BKK SMK." },
-                    { q: "Apakah bisa melamar lebih dari satu?", a: "Tentu! Kamu bisa melamar ke banyak lowongan sesuai dengan kompetensi yang kamu miliki." },
-                  ].map((item, i) => (
-                    <AccordionItem key={i} value={`item-${i}`} className="border-b-slate-100 dark:border-b-slate-800">
-                      <AccordionTrigger className="text-left font-bold text-slate-900 dark:text-white hover:text-primary transition-colors">
-                        {item.q}
-                      </AccordionTrigger>
-                      <AccordionContent className="text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
-                        {item.a}
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
+                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl group-hover:scale-110 transition-transform duration-500" />
+                <div className="relative z-10 space-y-6">
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-md">
+                    <GraduationCap className="w-8 h-8" />
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-3xl font-black tracking-tight">Siap Memulai Karirmu?</h3>
+                    <p className="text-primary-foreground/80 leading-relaxed max-w-sm">
+                      Ribuan peluang kerja dari perusahaan mitra terbaik menantimu. Daftar sekarang dan raih masa depanmu.
+                    </p>
+                  </div>
+                  <Button size="lg" variant="secondary" className="rounded-xl font-bold group" asChild>
+                    <Link href="/register">
+                      Daftar Sebagai Alumni <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                  </Button>
+                </div>
               </motion.div>
-            </div>
-          </div>
-        </section>
 
-        {/* Partners Section */}
-        <section className="py-16 border-t border-b border-slate-100 dark:border-slate-800">
-          <div className="container mx-auto px-6">
-            <p className="text-center text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-12">
-              Bekerja Sama Dengan Institusi Terkemuka
-            </p>
-            <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-60">
-              {['PT. Astra International', 'PT. United Tractors', 'PT. Telkom Indonesia', 'PT. PLN (Persero)', 'PT. Pertamina'].map((partner, i) => (
-                <motion.span
-                  key={partner}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: i * 0.1 }}
-                  className="text-xl font-black tracking-tighter text-slate-400 dark:text-slate-600 hover:text-primary transition-all duration-300 cursor-default"
-                >
-                  {partner}
-                </motion.span>
-              ))}
+              {/* Company CTA */}
+              <motion.div
+                initial={{ opacity: 0, x: 30 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                className="relative overflow-hidden rounded-[2.5rem] bg-slate-900 p-10 text-white group"
+              >
+                <div className="absolute bottom-0 left-0 w-64 h-64 bg-primary/20 rounded-full -ml-20 -mb-20 blur-3xl group-hover:scale-110 transition-transform duration-500" />
+                <div className="relative z-10 space-y-6">
+                  <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center backdrop-blur-md">
+                    <Building2 className="w-8 h-8" />
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-3xl font-black tracking-tight">Cari Talenta Terbaik?</h3>
+                    <p className="text-slate-400 leading-relaxed max-w-sm">
+                      Dapatkan akses ke ribuan alumni SMK berkompetensi tinggi yang siap berkontribusi bagi perusahaan Anda.
+                    </p>
+                  </div>
+                  <Button size="lg" className="bg-primary hover:bg-primary/90 rounded-xl font-bold group border-none" asChild>
+                    <Link href="/register?type=company">
+                      Pasang Lowongan <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                  </Button>
+                </div>
+              </motion.div>
             </div>
           </div>
         </section>
       </main>
 
       {/* Footer */}
-      <footer className="py-16 bg-white dark:bg-slate-900">
+      <footer className="py-16 bg-slate-50 border-t border-slate-100">
         <div className="container mx-auto px-6">
           <div className="grid md:grid-cols-4 gap-12">
             <div className="md:col-span-2 space-y-6">
@@ -460,21 +461,21 @@ export default function Home() {
                 <div className="bg-primary p-2 rounded-xl">
                   <GraduationCap className="text-white w-5 h-5" />
                 </div>
-                <span className="text-xl font-black tracking-tight text-slate-900 dark:text-white uppercase">
+                <span className="text-xl font-black tracking-tight text-slate-900 uppercase">
                   BKK SMK
                 </span>
               </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed">
+              <p className="text-sm text-slate-500 max-w-sm leading-relaxed">
                 Bursa Kerja Khusus (BKK) adalah mitra strategis alumni SMK dalam merancang
                 masa depan karir yang gemilang melalui penyediaan informasi dan bimbingan terpercaya.
               </p>
             </div>
 
             <div className="space-y-4">
-              <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-900 dark:text-white">
+              <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-900">
                 Menu Utama
               </h5>
-              <ul className="space-y-2 text-sm text-slate-500 dark:text-slate-400 font-medium">
+              <ul className="space-y-2 text-sm text-slate-500 font-medium">
                 <li><Link href="/" className="hover:text-primary transition-colors">Beranda</Link></li>
                 <li><Link href="/lowongan" className="hover:text-primary transition-colors">Cari Lowongan</Link></li>
                 <li><Link href="/perusahaan" className="hover:text-primary transition-colors">Mitra Industri</Link></li>
@@ -482,10 +483,10 @@ export default function Home() {
             </div>
 
             <div className="space-y-4">
-              <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-900 dark:text-white">
+              <h5 className="text-[10px] font-black uppercase tracking-widest text-slate-900">
                 Informasi
               </h5>
-              <ul className="space-y-2 text-sm text-slate-500 dark:text-slate-400 font-medium">
+              <ul className="space-y-2 text-sm text-slate-500 font-medium">
                 <li className="hover:text-primary transition-colors cursor-pointer">Pusat Bantuan</li>
                 <li className="hover:text-primary transition-colors cursor-pointer">Kebijakan Privasi</li>
                 <li className="hover:text-primary transition-colors cursor-pointer">Syarat & Ketentuan</li>
