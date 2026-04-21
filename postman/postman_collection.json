@@ -1,0 +1,251 @@
+{
+	"info": {
+		"_postman_id": "bkk-smk-api-collection",
+		"name": "BKK SMK Apps API",
+		"description": "Collection for testing BKK SMK Backend APIs",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Sync Profile",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nama_lengkap\": \"Budi Santoso\",\n    \"peran\": \"SISWA\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/auth",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth"
+							]
+						},
+						"description": "Sync Supabase Auth user with application profile table."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Profile",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/auth",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"auth"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Lowongan",
+			"item": [
+				{
+					"name": "Get All Lowongan",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lowongan?jenis=FULLTIME&exclude_expired=true",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lowongan"
+							],
+							"query": [
+								{
+									"key": "jenis",
+									"value": "FULLTIME"
+								},
+								{
+									"key": "exclude_expired",
+									"value": "true"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Lamaran",
+			"item": [
+				{
+					"name": "Apply Job",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"lowongan_id\": \"PASTE_LOWONGAN_UUID_HERE\",\n    \"resume_url\": \"https://example.com/my-resume.pdf\",\n    \"catatan\": \"Saya sangat tertarik dengan posisi ini\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/lamaran",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lamaran"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get My Lamaran",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/lamaran",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"lamaran"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Bookmark",
+			"item": [
+				{
+					"name": "Toggle Bookmark",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"lowongan_id\": \"PASTE_LOWONGAN_UUID_HERE\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/bookmark",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"bookmark"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get My Bookmarks",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/bookmark",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"bookmark"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Perusahaan",
+			"item": [
+				{
+					"name": "Get All Companies",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/perusahaan",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"perusahaan"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Company",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nama\": \"PT Teknologi Maju\",\n    \"deskripsi\": \"Perusahaan software house\",\n    \"lokasi\": \"Jakarta\",\n    \"website\": \"https://techmaju.com\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/perusahaan",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"perusahaan"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:3000",
+			"type": "string"
+		}
+	]
+}
