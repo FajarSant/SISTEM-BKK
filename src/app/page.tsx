@@ -38,6 +38,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import Navbar from "@/components/Navbar";
+import {
+  fadeInUpAnimation,
+  fadeInLeftAnimation,
+  fadeInRightAnimation,
+  scaleInAnimation,
+  staggerContainerAnimation,
+  staggerItemAnimation,
+  viewportSettings,
+} from "@/lib/motion-presets";
 
 interface Perusahaan {
   nama: string;
@@ -325,22 +334,56 @@ export default function Home() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {loading ? (
                 Array.from({ length: 3 }).map((_, i) => (
-                  <Card key={i} className="rounded-2xl border-none shadow-sm overflow-hidden animate-pulse">
-                    <CardHeader className="pb-4">
-                      <div className="flex justify-between items-start">
-                        <Skeleton className="w-12 h-12 rounded-xl" />
-                        <Skeleton className="h-5 w-16 rounded-full" />
-                      </div>
-                      <Skeleton className="h-6 w-3/4 mt-4" />
-                      <Skeleton className="h-4 w-1/2" />
-                    </CardHeader>
-                    <CardContent>
-                      <Skeleton className="h-4 w-32" />
-                    </CardContent>
-                    <CardFooter className="pt-0">
-                      <Skeleton className="h-10 w-full rounded-xl" />
-                    </CardFooter>
-                  </Card>
+                  <motion.div
+                    key={i}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.1 }}
+                  >
+                    <Card className="rounded-2xl border border-slate-100 shadow-sm overflow-hidden h-full bg-white">
+                      <CardHeader className="pb-4">
+                        <div className="flex justify-between items-start">
+                          <motion.div
+                            animate={{ opacity: [0.6, 1, 0.6] }}
+                            transition={{ duration: 1.5, repeat: Infinity }}
+                            className="w-12 h-12 bg-slate-200 rounded-xl flex items-center justify-center"
+                          >
+                            <Skeleton className="w-full h-full" />
+                          </motion.div>
+                          <Skeleton className="h-6 w-20 rounded-full" />
+                        </div>
+                        <motion.div
+                          animate={{ opacity: [0.6, 1, 0.6] }}
+                          transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }}
+                        >
+                          <Skeleton className="h-6 w-3/4 mt-4" />
+                        </motion.div>
+                        <motion.div
+                          animate={{ opacity: [0.6, 1, 0.6] }}
+                          transition={{ duration: 1.5, repeat: Infinity, delay: 0.4 }}
+                        >
+                          <Skeleton className="h-4 w-2/3 mt-2" />
+                        </motion.div>
+                      </CardHeader>
+                      <CardContent>
+                        <motion.div
+                          animate={{ opacity: [0.6, 1, 0.6] }}
+                          transition={{ duration: 1.5, repeat: Infinity, delay: 0.6 }}
+                        >
+                          <Skeleton className="h-4 w-40" />
+                        </motion.div>
+                      </CardContent>
+                      <CardFooter className="pt-0">
+                        <motion.div
+                          animate={{ opacity: [0.6, 1, 0.6] }}
+                          transition={{ duration: 1.5, repeat: Infinity, delay: 0.8 }}
+                          className="w-full"
+                        >
+                          <Skeleton className="h-10 w-full rounded-xl" />
+                        </motion.div>
+                      </CardFooter>
+                    </Card>
+                  </motion.div>
                 ))
               ) : recentJobs.length > 0 ? (
                 recentJobs.map((job, i) => (
