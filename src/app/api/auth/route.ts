@@ -1,61 +1,101 @@
+// app/api/auth/login/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabaseServer';
-import { PenggunaRepository } from '@/modules/pengguna/pengguna.repository';
-import { PenggunaService } from '@/modules/pengguna/pengguna.service';
-import { handleError, AppError } from '@/utils/error-handler';
+import { createAdminClient } from '@/lib/supabaseAdmin';
+import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/session';
+
+export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { nisn, password } = await req.json();
 
-    if (authError || !user) {
-      throw new AppError('Unauthorized', 401);
+    // Validasi input
+    if (!nisn || !password) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          message: 'NISN dan password diperlukan' 
+        },
+        { status: 400 }
+      );
     }
 
-    const body = await req.json();
+    const supabase = createAdminClient();
     
-    const repo = new PenggunaRepository(supabase);
-    const service = new PenggunaService(repo);
-
-    // Sync profile with Supabase User data
-    const profile = await service.syncProfile({
-      auth_id: user.id,
-      email: user.email!,
-      nama_lengkap: body.nama_lengkap || user.user_metadata.full_name || 'User',
-      peran: body.peran || 'SISWA',
+    // Panggil fungsi login dari database
+    const { data: userData, error: loginError } = await supabase.rpc('login', {
+      p_nisn: nisn,
+      p_password: password,
     });
 
-    return NextResponse.json({
-      success: true,
-      message: 'Profile synced successfully',
-      data: profile,
-    });
-  } catch (error) {
-    return handleError(error);
-  }
-}
-
-export async function GET() {
-  try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      throw new AppError('Unauthorized', 401);
+    if (loginError) {
+      console.error('Login RPC error:', loginError);
+      return NextResponse.json(
+        { 
+          success: false, 
+          message: 'Login gagal', 
+          error: loginError.message 
+        },
+        { status: 401 }
+      );
     }
 
-    const repo = new PenggunaRepository(supabase);
-    const service = new PenggunaService(repo);
+    if (!userData || userData.length === 0) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          message: 'NISN atau password salah' 
+        },
+        { status: 401 }
+      );
+    }
 
-    const profile = await service.getProfile(user.id);
-
-    return NextResponse.json({
-      success: true,
-      message: 'Profile fetched successfully',
-      data: profile,
+    const user = userData[0];
+    
+    // Create session token
+    const sessionToken = createSessionToken({
+      pengguna_id: user.user_id,
+      peran: user.peran,
     });
+
+    // Buat response
+    const response = NextResponse.json({
+      success: true,
+      message: 'Login berhasil',
+      data: {
+        user: {
+          id: user.user_id,
+          nama: user.nama,
+          peran: user.peran,
+          email: user.email,
+          angkatan: user.angkatan,
+          jurusan: user.jurusan,
+          status: user.status,
+        },
+      },
+    });
+
+    // Set cookie session
+    response.cookies.set({
+      name: SESSION_COOKIE_NAME,
+      value: sessionToken,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7, // 7 hari
+      path: '/',
+    });
+
+    return response;
+    
   } catch (error) {
-    return handleError(error);
+    console.error('Login error:', error);
+    return NextResponse.json(
+      { 
+        success: false, 
+        message: 'Terjadi kesalahan pada server' 
+      },
+      { status: 500 }
+    );
   }
 }

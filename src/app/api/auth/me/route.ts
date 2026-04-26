@@ -1,35 +1,101 @@
 // app/api/auth/me/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import jwt from 'jsonwebtoken'
-import { supabase } from '@/lib/supabase/client'
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabaseAdmin';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 
-const JWT_SECRET = process.env.JWT_SECRET!
+export const runtime = 'nodejs';
 
-export async function GET(request: NextRequest) {
+export async function GET(req: NextRequest) {
   try {
-    const cookieStore = await cookies()
-    const token = cookieStore.get('token')?.value
-
+    // Debug: Log semua cookies
+    const allCookies = req.cookies.getAll();
+    console.log('=== DEBUG /api/auth/me ===');
+    console.log('All cookies:', allCookies.map(c => ({ name: c.name, hasValue: !!c.value })));
+    
+    // Ambil token dari cookie
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    console.log('Session cookie name:', SESSION_COOKIE_NAME);
+    console.log('Token exists:', !!token);
+    
     if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      console.log('No token found');
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized - No session token' },
+        { status: 401 }
+      );
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as any
+    // Verifikasi token
+    const session = verifySessionToken(token);
+    console.log('Session verified:', !!session);
     
-    // Get user data from database
-    const { data: user, error } = await supabase
+    if (!session) {
+      console.log('Invalid session token');
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized - Invalid session' },
+        { status: 401 }
+      );
+    }
+
+    console.log('Session payload:', {
+      pengguna_id: session.pengguna_id,
+      peran: session.peran,
+      exp: session.exp,
+    });
+
+    const supabase = createAdminClient();
+    
+    // Ambil data user dari database
+    const { data: pengguna, error } = await supabase
       .from('pengguna')
       .select('id, nisn, nama, email, peran, telepon, alamat, angkatan, jurusan, status_saat_ini, is_active')
-      .eq('id', decoded.userId)
-      .single()
+      .eq('id', session.pengguna_id)
+      .single();
 
-    if (error || !user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    if (error) {
+      console.error('Supabase error:', error);
+      return NextResponse.json(
+        { success: false, message: 'User not found', error: error.message },
+        { status: 404 }
+      );
     }
 
-    return NextResponse.json({ user })
+    if (!pengguna) {
+      console.log('User not found for ID:', session.pengguna_id);
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    console.log('User found:', pengguna.nama);
+    console.log('=== END DEBUG ===');
+
+    return NextResponse.json({
+      success: true,
+      message: 'OK',
+      data: {
+        pengguna: {
+          id: pengguna.id,
+          nisn: pengguna.nisn,
+          nama: pengguna.nama,
+          email: pengguna.email,
+          peran: pengguna.peran,
+          telepon: pengguna.telepon,
+          alamat: pengguna.alamat,
+          angkatan: pengguna.angkatan,
+          jurusan: pengguna.jurusan,
+          status_saat_ini: pengguna.status_saat_ini,
+          is_active: pengguna.is_active,
+        },
+      },
+    });
+    
   } catch (error) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    console.error('Auth me error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Internal server error' },
+      { status: 500 }
+    );
   }
 }
