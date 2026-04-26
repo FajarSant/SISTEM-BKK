@@ -1,6 +1,4 @@
-
 import { Suspense } from "react";
-import { GraduationCap, Building2, Users, Award } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { HeroSection } from "@/components/home/HeroSection";
 import { PartnersSection } from "@/components/home/PartnersSection";
@@ -10,23 +8,54 @@ import { RecentJobsSection } from "@/components/home/RecentJobsSection";
 import { CTASection } from "@/components/home/CTASection";
 import { Footer } from "@/components/home/Footer";
 
-const statsData = [
+
+type StatItem = {
+  label: string;
+  value: string;
+  icon: "building" | "users" | "award";
+  color: string;
+};
+
+type StepItem = {
+  step: string;
+  title: string;
+  desc: string;
+};
+
+type TestimonialItem = {
+  id: number;
+  name: string;
+  role: string;
+  company: string;
+  quote: string;
+  rating: number;
+  image: string;
+  type: "company" | "alumni";
+};
+
+
+const statsData: StatItem[] = [
   {
     label: "Mitra Aktif",
     value: "500+",
-    icon: Building2,
+    icon: "building",
     color: "text-blue-600",
   },
   {
     label: "Siswa Terserap",
     value: "12K+",
-    icon: Users,
+    icon: "users",
     color: "text-green-600",
   },
-  { label: "Kepuasan", value: "98%", icon: Award, color: "text-purple-600" },
+  {
+    label: "Kepuasan",
+    value: "98%",
+    icon: "award",
+    color: "text-purple-600",
+  },
 ];
 
-const partners = [
+const partners: string[] = [
   "PT. Astra International",
   "PT. United Tractors",
   "PT. Telkom Indonesia",
@@ -34,7 +63,7 @@ const partners = [
   "PT. Pertamina",
 ];
 
-const steps = [
+const steps: StepItem[] = [
   {
     step: "01",
     title: "Registrasi",
@@ -57,17 +86,17 @@ const steps = [
   },
 ];
 
-const testimonials = [
+const testimonials: TestimonialItem[] = [
   {
     id: 1,
     name: "Bpk. Heru Prasetyo",
     role: "HR Manager",
     company: "PT. Manufaktur Indonesia",
     quote:
-      "BKK SMK memberikan kemudahan yang luar biasa dalam mencari kandidat lulusan terbaik. Sistemnya yang terintegrasi membantu kami melakukan screening dengan lebih cepat dan akurat.",
+      "BKK SMK memberikan kemudahan yang luar biasa dalam mencari kandidat lulusan terbaik.",
     rating: 5,
     image: "HP",
-    type: "company" as const,
+    type: "company",
   },
   {
     id: 2,
@@ -75,57 +104,67 @@ const testimonials = [
     role: "Junior Web Developer",
     company: "PT. Tech Indonesia",
     quote:
-      "Berkat bimbingan karir dan informasi lowongan di BKK SMK, saya berhasil mendapatkan pekerjaan di bidang impian saya hanya satu bulan setelah lulus sekolah.",
+      "Saya berhasil mendapatkan pekerjaan di bidang impian hanya satu bulan setelah lulus.",
     rating: 5,
     image: "SN",
-    type: "alumni" as const,
+    type: "alumni",
   },
 ];
+
+/* =========================
+   PAGE
+========================= */
 
 export default function Home() {
   return (
     <div className="min-h-screen bg-linear-to-b from-slate-50 via-white to-slate-50 font-sans">
+      
       <Navbar />
 
       <main className="flex-1">
-        {/* Hero Section */}
+
+        {/* HERO */}
         <HeroSection statsData={statsData} />
 
-        {/* Partners Section */}
+        {/* PARTNERS */}
         <PartnersSection partners={partners} />
 
-        {/* Testimonials Section */}
+        {/* TESTIMONIALS */}
         <TestimonialsSection testimonials={testimonials} />
 
-        {/* How It Works Section */}
+        {/* HOW IT WORKS */}
         <HowItWorksSection steps={steps} />
 
-        {/* Recent Jobs Section - with Suspense for loading state */}
+        {/* RECENT JOBS */}
         <Suspense fallback={<RecentJobsSkeleton />}>
           <RecentJobsSection />
         </Suspense>
 
-        {/* CTA Section */}
+        {/* CTA */}
         <CTASection />
+
       </main>
 
-      {/* Footer */}
       <Footer />
     </div>
   );
 }
 
+/* =========================
+   SKELETON
+========================= */
+
 function RecentJobsSkeleton() {
   return (
     <section className="py-24 bg-linear-to-b from-white to-slate-50">
       <div className="container mx-auto px-6">
-        <div className="flex flex-col md:flex-row justify-between items-end gap-6 mb-12">
-          <div className="space-y-4">
-            <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
-            <div className="h-8 w-64 bg-slate-200 rounded animate-pulse" />
-            <div className="h-4 w-48 bg-slate-200 rounded animate-pulse" />
-          </div>
+
+        <div className="space-y-4 mb-12">
+          <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
+          <div className="h-8 w-64 bg-slate-200 rounded animate-pulse" />
+          <div className="h-4 w-48 bg-slate-200 rounded animate-pulse" />
         </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3].map((i) => (
             <div
@@ -142,6 +181,7 @@ function RecentJobsSkeleton() {
             </div>
           ))}
         </div>
+
       </div>
     </section>
   );
