@@ -151,7 +151,7 @@ export default function LowonganPage() {
 
           {/* Filters Sidebar */}
           <aside className="lg:col-span-1">
-            <Card className="rounded-[2rem] border-none shadow-sm bg-white sticky top-24 overflow-hidden">
+            <Card className="rounded-4xl border-none shadow-sm bg-white sticky top-24 overflow-hidden">
               <CardHeader className="p-6 border-b border-slate-50">
                 <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
                   <Filter className="w-4 h-4" /> Filter Pencarian

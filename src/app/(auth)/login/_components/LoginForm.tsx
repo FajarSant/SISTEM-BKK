@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, GraduationCap, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-
-import Navbar from '@/components/Navbar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -61,13 +59,12 @@ export default function LoginForm() {
 
   return (
     <>
-      <Navbar />
       <main className="container mx-auto px-6 py-16">
         <div className="mx-auto max-w-md">
           <Card className="rounded-[2.5rem] border-none shadow-sm bg-white overflow-hidden">
             <CardHeader className="p-10 pb-6 space-y-3">
               <div className="flex items-center gap-3">
-                <div className="bg-gradient-to-br from-primary to-primary/80 p-3 rounded-2xl shadow-lg shadow-primary/20">
+                <div className="bg-linear-to-br from-primary to-primary/80 p-3 rounded-2xl shadow-lg shadow-primary/20">
                   <GraduationCap className="w-6 h-6 text-white" />
                 </div>
                 <div className="space-y-1">

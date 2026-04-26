@@ -131,7 +131,7 @@ export default function PerusahaanPage() {
           <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors w-5 h-5 z-10" />
           <Input
             placeholder="Cari nama perusahaan atau bidang industri..."
-            className="h-16 pl-16 pr-6 rounded-[2rem] border-none shadow-xl shadow-slate-200/40 bg-white text-lg font-medium focus-visible:ring-2 focus-visible:ring-primary/20"
+            className="h-16 pl-16 pr-6 rounded-4xl border-none shadow-xl shadow-slate-200/40 bg-white text-lg font-medium focus-visible:ring-2 focus-visible:ring-primary/20"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
