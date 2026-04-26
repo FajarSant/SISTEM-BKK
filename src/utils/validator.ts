@@ -15,3 +15,8 @@ export const lowonganFilterSchema = z.object({
 export const toggleBookmarkSchema = z.object({
   lowongan_id: z.string().uuid(),
 });
+
+export const loginSchema = z.object({
+  nisn: z.string().trim().regex(/^[0-9]{10}$/, 'NISN harus 10 digit'),
+  password: z.string().min(6, 'Password minimal 6 karakter'),
+});

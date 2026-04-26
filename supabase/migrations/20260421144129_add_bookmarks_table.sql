@@ -1,0 +1,6 @@
+-- This migration is intentionally left as a no-op.
+--
+-- Reason:
+-- The `bookmark` table is now part of the baseline schema in
+-- `20240421000000_initial_schema.sql` to keep the job-board schema
+-- consistent for fresh Supabase setups.

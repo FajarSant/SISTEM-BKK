@@ -1,302 +1,385 @@
 -- ============================================
--- ADD STUDY & EMPLOYMENT STATUS TRACKING
--- FIXED FOR SUPABASE MIGRATION
+-- MIGRASI SUPABASE UNTUK SISTEM BKK
+-- BURSA KERJA KHUSUS + TRACER STUDY
 -- ============================================
 
--- 1. Create enums for status tracking (with safety checks)
-DO $$ BEGIN
-    CREATE TYPE status_aktif AS ENUM ('MASIH_SEKOLAH', 'KULIAH', 'BEKERJA', 'BELUM_BEKERJA', 'MAGANG', 'PRAKERJA');
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
+-- Aktifkan ekstensi yang diperlukan
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-DO $$ BEGIN
-    CREATE TYPE kategori_pekerjaan AS ENUM ('SWASTA', 'NEGERI', 'WIRAUSAHA', 'FREELANCE', 'INTERNSHIP', 'LAINNYA');
-EXCEPTION WHEN duplicate_object THEN NULL;
-END $$;
+-- ============================================
+-- JENIS DATA (ENUM)
+-- ============================================
 
--- 2. Add missing columns to PENGGUNA table (angkatan and jurusan)
-DO $$ BEGIN
-    ALTER TABLE pengguna ADD COLUMN IF NOT EXISTS angkatan INTEGER;
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+CREATE TYPE peran_pengguna AS ENUM ('admin', 'siswa', 'alumni');
+CREATE TYPE tipe_pekerjaan AS ENUM ('FULLTIME', 'PARTTIME', 'MAGANG', 'FREELANCE', 'KONTRAK');
+CREATE TYPE status_pekerjaan AS ENUM ('SEKOLAH', 'KULIAH', 'BEKERJA', 'MENGANGGUR', 'MAGANG');
+CREATE TYPE status_lamaran AS ENUM ('DIPROSES', 'DITINJAU', 'DITERIMA', 'DITOLAK');
 
-DO $$ BEGIN
-    ALTER TABLE pengguna ADD COLUMN IF NOT EXISTS jurusan TEXT;
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+-- ============================================
+-- ===== TABEL UTAMA
+-- ============================================
 
--- 3. Add status columns to PENGGUNA table
-DO $$ BEGIN
-    ALTER TABLE pengguna ADD COLUMN IF NOT EXISTS status_saat_ini status_aktif DEFAULT 'MASIH_SEKOLAH';
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+-- 1. Tabel Pengguna
+CREATE TABLE pengguna (
+    id SERIAL PRIMARY KEY,
+    nisn VARCHAR(20) UNIQUE NOT NULL,
+    nama VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    kata_sandi VARCHAR(255) NOT NULL,
+    peran peran_pengguna NOT NULL DEFAULT 'siswa',
+    telepon VARCHAR(15),
+    alamat TEXT,
+    tanggal_lahir DATE,
+    jenis_kelamin VARCHAR(1) CHECK (jenis_kelamin IN ('L', 'P')),
+    angkatan INTEGER,
+    jurusan VARCHAR(50),
+    status_saat_ini status_pekerjaan DEFAULT 'SEKOLAH',
+    is_active BOOLEAN DEFAULT true,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
+    diperbarui_pada TIMESTAMPTZ DEFAULT NOW()
+);
 
-DO $$ BEGIN
-    ALTER TABLE pengguna ADD COLUMN IF NOT EXISTS status_updated_at TIMESTAMPTZ DEFAULT NOW();
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+-- 2. Tabel Perusahaan
+CREATE TABLE perusahaan (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    logo TEXT,
+    alamat TEXT NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    telepon VARCHAR(15),
+    website VARCHAR(255),
+    deskripsi TEXT,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
+    diperbarui_pada TIMESTAMPTZ DEFAULT NOW()
+);
 
-DO $$ BEGIN
-    ALTER TABLE pengguna ADD COLUMN IF NOT EXISTS update_berikutnya DATE;
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+-- 3. Tabel Lowongan Pekerjaan
+CREATE TABLE lowongan (
+    id SERIAL PRIMARY KEY,
+    perusahaan_id INTEGER NOT NULL REFERENCES perusahaan(id) ON DELETE CASCADE,
+    judul VARCHAR(100) NOT NULL,
+    deskripsi TEXT NOT NULL,
+    persyaratan TEXT,
+    lokasi VARCHAR(100),
+    gaji_minimal BIGINT,
+    gaji_maksimal BIGINT,
+    tipe_pekerjaan tipe_pekerjaan NOT NULL,
+    tanggal_berakhir DATE,
+    is_active BOOLEAN DEFAULT true,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
+    diperbarui_pada TIMESTAMPTZ DEFAULT NOW()
+);
 
--- 4. Create riwayat_status table
-CREATE TABLE IF NOT EXISTS riwayat_status (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    pengguna_id UUID REFERENCES pengguna(id) ON DELETE CASCADE,
-    status_lama status_aktif,
-    status_baru status_aktif NOT NULL,
+-- 4. Tabel Lamaran Pekerjaan
+CREATE TABLE lamaran (
+    id SERIAL PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    lowongan_id INTEGER NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
+    status status_lamaran DEFAULT 'DIPROSES',
+    resume_url TEXT,
+    catatan TEXT,
+    tanggal_lamar TIMESTAMPTZ DEFAULT NOW(),
+    diperbarui_pada TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(pengguna_id, lowongan_id)
+);
+
+-- 5. Tabel Lowongan Tersimpan (Bookmark)
+CREATE TABLE bookmark (
+    id SERIAL PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    lowongan_id INTEGER NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(pengguna_id, lowongan_id)
+);
+
+-- ============================================
+-- TABEL TRACER STUDY
+-- ============================================
+
+-- 6. Tabel Riwayat Status (untuk tracer study)
+CREATE TABLE riwayat_status (
+    id SERIAL PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    status_lama status_pekerjaan,
+    status_baru status_pekerjaan NOT NULL,
     keterangan TEXT,
+    
+    -- Untuk yang bekerja
     nama_perusahaan TEXT,
     posisi TEXT,
-    kategori_pekerjaan kategori_pekerjaan,
     tanggal_mulai_kerja DATE,
     gaji_perkiraan BIGINT,
+    
+    -- Untuk yang kuliah
     nama_universitas TEXT,
     jurusan_kuliah TEXT,
     semester INTEGER,
-    tingkatan_kelas TEXT,
-    jurusan_sekolah TEXT,
+    
     tanggal_mulai DATE NOT NULL DEFAULT CURRENT_DATE,
-    tanggal_berakhir DATE,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
-    CONSTRAINT tanggal_valid CHECK (tanggal_berakhir IS NULL OR tanggal_berakhir >= tanggal_mulai)
+    tanggal_selesai DATE,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
+    
+    CONSTRAINT tgl_valid CHECK (tanggal_selesai IS NULL OR tanggal_selesai >= tanggal_mulai)
 );
 
--- 5. Create status_checkins table
-CREATE TABLE IF NOT EXISTS status_checkins (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    pengguna_id UUID REFERENCES pengguna(id) ON DELETE CASCADE,
-    status_checkin status_aktif NOT NULL,
-    catatan TEXT,
-    lokasi TEXT,
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_by UUID,
-    ip_address INET,
-    user_agent TEXT
-);
-
--- 6. Create pencarian_kerja table
-CREATE TABLE IF NOT EXISTS pencarian_kerja (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    pengguna_id UUID REFERENCES pengguna(id) ON DELETE CASCADE,
+-- 7. Tabel Pencarian Kerja (khusus alumni menganggur)
+CREATE TABLE pencarian_kerja (
+    id SERIAL PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     status_pencarian VARCHAR(20) DEFAULT 'AKTIF',
     posisi_dicari TEXT[],
     lokasi_dicari TEXT[],
     gaji_harapan_min BIGINT,
     gaji_harapan_max BIGINT,
-    tipe_pekerjaan_dicari jenis_pekerjaan[],
+    tipe_pekerjaan_dicari tipe_pekerjaan[],
     metode_pencarian TEXT[],
-    kesulitan_ditemui TEXT,
-    terdaftar_di_bkk BOOLEAN DEFAULT TRUE,
-    pernah_direkomendasikan BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    kesulitan TEXT,
+    terdaftar_di_bkk BOOLEAN DEFAULT true,
+    pernah_direkomendasikan BOOLEAN DEFAULT false,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
+    diperbarui_pada TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(pengguna_id)
 );
 
--- 7. Add indexes (with existence checks)
-DO $$ BEGIN
-    CREATE INDEX IF NOT EXISTS idx_pengguna_status ON pengguna(status_saat_ini);
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+-- 8. Tabel Check-in Status (update berkala dari alumni)
+CREATE TABLE checkin_status (
+    id SERIAL PRIMARY KEY,
+    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    status_checkin status_pekerjaan NOT NULL,
+    catatan TEXT,
+    lokasi TEXT,
+    ip_address INET,
+    dibuat_pada TIMESTAMPTZ DEFAULT NOW()
+);
 
-DO $$ BEGIN
-    CREATE INDEX IF NOT EXISTS idx_pengguna_angkatan_status ON pengguna(angkatan, status_saat_ini);
-EXCEPTION WHEN undefined_table THEN NULL;
-END $$;
+-- ============================================
+-- INDEKS UNTUK PERFORMANCE
+-- ============================================
 
-CREATE INDEX IF NOT EXISTS idx_riwayat_status_pengguna ON riwayat_status(pengguna_id, tanggal_mulai);
-CREATE INDEX IF NOT EXISTS idx_riwayat_status_aktif ON riwayat_status(pengguna_id) WHERE tanggal_berakhir IS NULL;
-CREATE INDEX IF NOT EXISTS idx_status_checkins_pengguna ON status_checkins(pengguna_id, created_at);
-CREATE INDEX IF NOT EXISTS idx_pencarian_kerja_pengguna ON pencarian_kerja(pengguna_id);
+CREATE INDEX idx_pengguna_nisn ON pengguna(nisn);
+CREATE INDEX idx_pengguna_email ON pengguna(email);
+CREATE INDEX idx_pengguna_peran ON pengguna(peran);
+CREATE INDEX idx_pengguna_status ON pengguna(status_saat_ini);
+CREATE INDEX idx_pengguna_angkatan ON pengguna(angkatan);
 
--- 8. Create function to update status (with safe replacement)
-CREATE OR REPLACE FUNCTION update_pengguna_status()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
+CREATE INDEX idx_lowongan_perusahaan ON lowongan(perusahaan_id);
+CREATE INDEX idx_lowongan_tipe ON lowongan(tipe_pekerjaan);
+CREATE INDEX idx_lowongan_tanggal ON lowongan(tanggal_berakhir);
+CREATE INDEX idx_lowongan_active ON lowongan(is_active);
+
+CREATE INDEX idx_lamaran_pengguna ON lamaran(pengguna_id);
+CREATE INDEX idx_lamaran_lowongan ON lamaran(lowongan_id);
+CREATE INDEX idx_lamaran_status ON lamaran(status);
+
+CREATE INDEX idx_riwayat_pengguna ON riwayat_status(pengguna_id, tanggal_mulai);
+
+-- ============================================
+-- FUNGSI OTOMATIS (TRIGGERS)
+-- ============================================
+
+-- 1. Update otomatis kolom 'diperbarui_pada'
+CREATE OR REPLACE FUNCTION update_timestamp()
+RETURNS TRIGGER AS $$
 BEGIN
-    UPDATE pengguna 
-    SET status_saat_ini = NEW.status_baru,
-        status_updated_at = NOW(),
-        update_berikutnya = CASE 
-            WHEN NEW.status_baru = 'BEKERJA' THEN NOW() + INTERVAL '6 months'
-            WHEN NEW.status_baru = 'KULIAH' THEN NOW() + INTERVAL '6 months' 
-            WHEN NEW.status_baru = 'BELUM_BEKERJA' THEN NOW() + INTERVAL '1 month'
-            ELSE NOW() + INTERVAL '3 months'
-        END
-    WHERE id = NEW.pengguna_id;
-    
+    NEW.diperbarui_pada = NOW();
     RETURN NEW;
 END;
-$$;
+$$ LANGUAGE plpgsql;
 
--- 9. Create trigger for update status
-DROP TRIGGER IF EXISTS trigger_update_status_pengguna ON riwayat_status;
+CREATE TRIGGER update_pengguna_timestamp BEFORE UPDATE ON pengguna 
+FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TRIGGER update_perusahaan_timestamp BEFORE UPDATE ON perusahaan 
+FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TRIGGER update_lowongan_timestamp BEFORE UPDATE ON lowongan 
+FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TRIGGER update_lamaran_timestamp BEFORE UPDATE ON lamaran 
+FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- 2. Update status pengguna berdasarkan riwayat terbaru
+CREATE OR REPLACE FUNCTION update_pengguna_status()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- Update status pengguna dengan status terbaru yang belum selesai
+    UPDATE pengguna 
+    SET status_saat_ini = NEW.status_baru
+    WHERE id = NEW.pengguna_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE TRIGGER trigger_update_status_pengguna
-AFTER INSERT OR UPDATE ON riwayat_status
+AFTER INSERT ON riwayat_status
 FOR EACH ROW
-WHEN (NEW.tanggal_berakhir IS NULL)
+WHEN (NEW.tanggal_selesai IS NULL)
 EXECUTE FUNCTION update_pengguna_status();
 
--- 10. Create function to end previous active status
-CREATE OR REPLACE FUNCTION end_previous_active_status()
-RETURNS TRIGGER
+-- 3. Akhiri status sebelumnya saat menambah status baru
+CREATE OR REPLACE FUNCTION akhiri_status_sebelumnya()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE riwayat_status
+    SET tanggal_selesai = NEW.tanggal_mulai - INTERVAL '1 day'
+    WHERE pengguna_id = NEW.pengguna_id 
+      AND tanggal_selesai IS NULL 
+      AND id != NEW.id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_akhiri_status
+BEFORE INSERT ON riwayat_status
+FOR EACH ROW
+EXECUTE FUNCTION akhiri_status_sebelumnya();
+
+-- ============================================
+-- FUNGSI AUTENTIKASI
+-- ============================================
+
+-- Fungsi untuk set password (bcrypt)
+CREATE OR REPLACE FUNCTION set_password(p_nisn TEXT, p_password TEXT)
+RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 BEGIN
-    UPDATE riwayat_status
-    SET tanggal_berakhir = NEW.tanggal_mulai - INTERVAL '1 day'
-    WHERE pengguna_id = NEW.pengguna_id 
-      AND tanggal_berakhir IS NULL 
-      AND id != NEW.id;
-    
-    RETURN NEW;
+    UPDATE pengguna
+    SET kata_sandi = crypt(p_password, gen_salt('bf'))
+    WHERE nisn = p_nisn;
+    RETURN FOUND;
 END;
 $$;
 
--- 11. Create trigger for end previous status
-DROP TRIGGER IF EXISTS trigger_end_previous_status ON riwayat_status;
-CREATE TRIGGER trigger_end_previous_status
-BEFORE INSERT ON riwayat_status
-FOR EACH ROW
-EXECUTE FUNCTION end_previous_active_status();
+-- Fungsi untuk verifikasi login
+CREATE OR REPLACE FUNCTION login(p_nisn TEXT, p_password TEXT)
+RETURNS TABLE(
+    user_id INTEGER,
+    nama VARCHAR,
+    peran peran_pengguna,
+    email VARCHAR,
+    angkatan INTEGER,
+    jurusan VARCHAR,
+    status status_pekerjaan
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT p.id, p.nama, p.peran, p.email, p.angkatan, p.jurusan, p.status_saat_ini
+    FROM pengguna p
+    WHERE p.nisn = p_nisn
+      AND p.kata_sandi = crypt(p_password, p.kata_sandi)
+      AND p.is_active = true;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- 12. Create views for reporting
-CREATE OR REPLACE VIEW view_status_summary AS
+-- ============================================
+-- VIEW (LAPORAN & STATISTIK)
+-- ============================================
+
+-- 1. Ringkasan status alumni berdasarkan angkatan
+CREATE OR REPLACE VIEW statistik_alumni AS
 SELECT 
-    COALESCE(angkatan, 0) AS angkatan,
-    COALESCE(jurusan, 'Tidak Diketahui') AS jurusan,
-    COALESCE(status_saat_ini, 'MASIH_SEKOLAH'::status_aktif) AS status_saat_ini,
-    COUNT(*) AS jumlah_siswa
+    angkatan,
+    COUNT(*) AS total,
+    COUNT(*) FILTER (WHERE status_saat_ini = 'BEKERJA') AS bekerja,
+    COUNT(*) FILTER (WHERE status_saat_ini = 'KULIAH') AS kuliah,
+    COUNT(*) FILTER (WHERE status_saat_ini = 'MENGANGGUR') AS menganggur,
+    ROUND(COUNT(*) FILTER (WHERE status_saat_ini = 'BEKERJA') * 100.0 / NULLIF(COUNT(*), 0), 2) AS persentase_bekerja
 FROM pengguna
-WHERE peran IN ('SISWA', 'ALUMNI')
-GROUP BY angkatan, jurusan, status_saat_ini
-ORDER BY angkatan DESC, jurusan, status_saat_ini;
+WHERE peran = 'alumni'
+GROUP BY angkatan
+ORDER BY angkatan DESC;
 
--- 13. Create view for tracer study (simplified version without lamaran/bookmark dependency)
-CREATE OR REPLACE VIEW view_tracer_study AS
+-- 2. Data tracer study lengkap
+CREATE OR REPLACE VIEW tracer_study AS
 SELECT 
-    p.id AS alumni_id,
-    p.nama_lengkap,
+    p.id,
+    p.nama,
+    p.nisn,
     p.angkatan,
     p.jurusan,
     p.status_saat_ini,
+    p.email,
+    p.telepon,
     rs.nama_perusahaan,
     rs.posisi,
+    rs.tanggal_mulai_kerja,
     rs.nama_universitas,
     rs.jurusan_kuliah,
-    rs.tanggal_mulai,
-    EXTRACT(YEAR FROM AGE(CURRENT_DATE, COALESCE(p.created_at, NOW()))) AS tahun_setelah_lulus
+    EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.dibuat_pada)) AS tahun_setelah_lulus
 FROM pengguna p
-LEFT JOIN riwayat_status rs ON p.id = rs.pengguna_id AND rs.tanggal_berakhir IS NULL
-WHERE p.peran = 'ALUMNI'
-ORDER BY p.angkatan DESC, p.nama_lengkap;
+LEFT JOIN riwayat_status rs ON p.id = rs.pengguna_id AND rs.tanggal_selesai IS NULL
+WHERE p.peran = 'alumni'
+ORDER BY p.angkatan DESC, p.nama;
 
--- 14. Create view for unemployment report
-CREATE OR REPLACE VIEW view_pengangguran_report AS
+-- 3. Laporan alumni yang belum bekerja (menganggur)
+CREATE OR REPLACE VIEW laporan_pengangguran AS
 SELECT 
-    COALESCE(p.angkatan, 0) AS angkatan,
-    COALESCE(p.jurusan, 'Tidak Diketahui') AS jurusan,
-    COUNT(*) AS jumlah_pengangguran,
-    STRING_AGG(p.nama_lengkap, ', ' ORDER BY p.nama_lengkap) AS nama_alumni,
+    p.angkatan,
+    p.jurusan,
+    COUNT(*) AS jumlah,
+    STRING_AGG(p.nama, ', ' ORDER BY p.nama) AS daftar_alumni,
     pc.posisi_dicari,
-    pc.kesulitan_ditemui
+    pc.kesulitan
 FROM pengguna p
 LEFT JOIN pencarian_kerja pc ON p.id = pc.pengguna_id
-WHERE p.peran = 'ALUMNI' 
-  AND p.status_saat_ini = 'BELUM_BEKERJA'
-GROUP BY p.angkatan, p.jurusan, pc.posisi_dicari, pc.kesulitan_ditemui
-ORDER BY p.angkatan DESC, jumlah_pengangguran DESC;
+WHERE p.peran = 'alumni' AND p.status_saat_ini = 'MENGANGGUR'
+GROUP BY p.angkatan, p.jurusan, pc.posisi_dicari, pc.kesulitan
+ORDER BY p.angkatan DESC, jumlah DESC;
 
--- 15. Enable RLS on new tables
-ALTER TABLE riwayat_status ENABLE ROW LEVEL SECURITY;
-ALTER TABLE status_checkins ENABLE ROW LEVEL SECURITY;
-ALTER TABLE pencarian_kerja ENABLE ROW LEVEL SECURITY;
+-- 4. Laporan lowongan aktif
+CREATE OR REPLACE VIEW lowongan_aktif AS
+SELECT 
+    l.id,
+    l.judul,
+    p.nama AS perusahaan,
+    l.lokasi,
+    l.tipe_pekerjaan,
+    l.gaji_minimal,
+    l.gaji_maksimal,
+    l.tanggal_berakhir,
+    COUNT(lm.id) AS jumlah_pelamar
+FROM lowongan l
+JOIN perusahaan p ON l.perusahaan_id = p.id
+LEFT JOIN lamaran lm ON l.id = lm.lowongan_id
+WHERE l.is_active = true 
+  AND (l.tanggal_berakhir IS NULL OR l.tanggal_berakhir >= CURRENT_DATE)
+GROUP BY l.id, p.nama
+ORDER BY l.dibuat_pada DESC;
 
--- 16. Create RLS Policies for riwayat_status
-DROP POLICY IF EXISTS "Users can view own status history" ON riwayat_status;
-CREATE POLICY "Users can view own status history" ON riwayat_status 
-    FOR SELECT USING (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
 
-DROP POLICY IF EXISTS "Users can insert own status" ON riwayat_status;
-CREATE POLICY "Users can insert own status" ON riwayat_status 
-    FOR INSERT WITH CHECK (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
+-- ============================================
+-- NONAKTIFKAN RLS SEMENTARA
+-- ============================================
+-- (Untuk keperluan development, nanti bisa diaktifkan dengan policy)
 
-DROP POLICY IF EXISTS "Users can update own status" ON riwayat_status;
-CREATE POLICY "Users can update own status" ON riwayat_status 
-    FOR UPDATE USING (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
+ALTER TABLE pengguna DISABLE ROW LEVEL SECURITY;
+ALTER TABLE perusahaan DISABLE ROW LEVEL SECURITY;
+ALTER TABLE lowongan DISABLE ROW LEVEL SECURITY;
+ALTER TABLE lamaran DISABLE ROW LEVEL SECURITY;
+ALTER TABLE bookmark DISABLE ROW LEVEL SECURITY;
+ALTER TABLE riwayat_status DISABLE ROW LEVEL SECURITY;
+ALTER TABLE pencarian_kerja DISABLE ROW LEVEL SECURITY;
+ALTER TABLE checkin_status DISABLE ROW LEVEL SECURITY;
 
--- 17. Create RLS Policies for status_checkins
-DROP POLICY IF EXISTS "Users can view own check-ins" ON status_checkins;
-CREATE POLICY "Users can view own check-ins" ON status_checkins 
-    FOR SELECT USING (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
+-- ============================================
+-- CATATAN PENGGUNAAN
+-- ============================================
+/*
+CARA LOGIN:
+SELECT * FROM login('nisn_siswa', 'password');
 
-DROP POLICY IF EXISTS "Users can insert own check-ins" ON status_checkins;
-CREATE POLICY "Users can insert own check-ins" ON status_checkins 
-    FOR INSERT WITH CHECK (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
+CARA SET PASSWORD:
+SELECT set_password('nisn_siswa', 'password_baru');
 
-DROP POLICY IF EXISTS "Admin can view all check-ins" ON status_checkins;
-CREATE POLICY "Admin can view all check-ins" ON status_checkins 
-    FOR SELECT USING (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE peran = 'ADMIN')
-    );
+LIHAT STATISTIK:
+SELECT * FROM statistik_alumni;
 
--- 18. Create RLS Policies for pencarian_kerja
-DROP POLICY IF EXISTS "Users can view own job search" ON pencarian_kerja;
-CREATE POLICY "Users can view own job search" ON pencarian_kerja 
-    FOR SELECT USING (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
+LIHAT TRACER STUDY:
+SELECT * FROM tracer_study;
 
-DROP POLICY IF EXISTS "Users can manage own job search" ON pencarian_kerja;
-CREATE POLICY "Users can manage own job search" ON pencarian_kerja 
-    FOR ALL USING (
-        auth.uid() IN (SELECT auth_id FROM pengguna WHERE id = pengguna_id)
-    );
-
--- 19. Create function to get alumni statistics
-CREATE OR REPLACE FUNCTION get_alumni_statistik(angkatan_filter INTEGER DEFAULT NULL)
-RETURNS TABLE(
-    total_alumni BIGINT,
-    bekerja BIGINT,
-    kuliah BIGINT,
-    menganggur BIGINT,
-    masih_sekolah BIGINT,
-    persentase_kerja NUMERIC,
-    persentase_kuliah NUMERIC
-)
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-BEGIN
-    RETURN QUERY
-    SELECT 
-        COUNT(*)::BIGINT AS total_alumni,
-        COUNT(*) FILTER (WHERE status_saat_ini = 'BEKERJA')::BIGINT AS bekerja,
-        COUNT(*) FILTER (WHERE status_saat_ini = 'KULIAH')::BIGINT AS kuliah,
-        COUNT(*) FILTER (WHERE status_saat_ini = 'BELUM_BEKERJA')::BIGINT AS menganggur,
-        COUNT(*) FILTER (WHERE status_saat_ini = 'MASIH_SEKOLAH')::BIGINT AS masih_sekolah,
-        ROUND(COUNT(*) FILTER (WHERE status_saat_ini = 'BEKERJA') * 100.0 / NULLIF(COUNT(*), 0), 2) AS persentase_kerja,
-        ROUND(COUNT(*) FILTER (WHERE status_saat_ini = 'KULIAH') * 100.0 / NULLIF(COUNT(*), 0), 2) AS persentase_kuliah
-    FROM pengguna
-    WHERE peran = 'ALUMNI'
-        AND (angkatan_filter IS NULL OR angkatan = angkatan_filter);
-END;
-$$;
+LIHAT LOWONGAN AKTIF:
+SELECT * FROM lowongan_aktif;
+*/
