@@ -11,25 +11,34 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- JENIS DATA (ENUM)
 -- ============================================
 
-CREATE TYPE peran_pengguna AS ENUM ('ADMIN', 'SISWA', 'ALUMNI');
+-- Hapus tipe yang sudah ada jika perlu (untuk reset)
+DROP TYPE IF EXISTS peran_pengguna CASCADE;
+DROP TYPE IF EXISTS tipe_pekerjaan CASCADE;
+DROP TYPE IF EXISTS status_pekerjaan CASCADE;
+DROP TYPE IF EXISTS status_lamaran CASCADE;
+
+-- Buat ENUM types
+CREATE TYPE peran_pengguna AS ENUM ('admin', 'siswa', 'alumni');
 CREATE TYPE tipe_pekerjaan AS ENUM ('FULLTIME', 'PARTTIME', 'MAGANG', 'FREELANCE', 'KONTRAK');
 CREATE TYPE status_pekerjaan AS ENUM ('SEKOLAH', 'KULIAH', 'BEKERJA', 'MENGANGGUR', 'MAGANG');
 CREATE TYPE status_lamaran AS ENUM ('DIPROSES', 'DITINJAU', 'DITERIMA', 'DITOLAK');
 
 -- ============================================
--- ===== TABEL UTAMA
+-- TABEL UTAMA
 -- ============================================
 
 -- 1. Tabel Pengguna
+DROP TABLE IF EXISTS pengguna CASCADE;
 CREATE TABLE pengguna (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),    nisn VARCHAR(20) UNIQUE NOT NULL,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    nisn VARCHAR(20) UNIQUE NOT NULL,
     nama VARCHAR(100) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
-    bio TEXT,
-    kata_sandi VARCHAR(255) NOT NULL,
-    peran peran_pengguna NOT NULL DEFAULT 'SISWA',
+    kata_sandi VARCHAR(255),
+    peran peran_pengguna NOT NULL DEFAULT 'siswa',
     telepon VARCHAR(15),
     alamat TEXT,
+    bio TEXT,
     tanggal_lahir DATE,
     jenis_kelamin VARCHAR(1) CHECK (jenis_kelamin IN ('L', 'P')),
     angkatan INTEGER,
@@ -41,6 +50,7 @@ CREATE TABLE pengguna (
 );
 
 -- 2. Tabel Perusahaan
+DROP TABLE IF EXISTS perusahaan CASCADE;
 CREATE TABLE perusahaan (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     nama VARCHAR(100) NOT NULL,
@@ -55,12 +65,12 @@ CREATE TABLE perusahaan (
 );
 
 -- 3. Tabel Lowongan Pekerjaan
+DROP TABLE IF EXISTS lowongan CASCADE;
 CREATE TABLE lowongan (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     perusahaan_id UUID NOT NULL REFERENCES perusahaan(id) ON DELETE CASCADE,
     judul VARCHAR(100) NOT NULL,
     deskripsi TEXT NOT NULL,
-    apply_url VARCHAR(255),
     persyaratan TEXT,
     lokasi VARCHAR(100),
     gaji_minimal BIGINT,
@@ -73,6 +83,7 @@ CREATE TABLE lowongan (
 );
 
 -- 4. Tabel Lamaran Pekerjaan
+DROP TABLE IF EXISTS lamaran CASCADE;
 CREATE TABLE lamaran (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
@@ -85,7 +96,8 @@ CREATE TABLE lamaran (
     UNIQUE(pengguna_id, lowongan_id)
 );
 
--- 5. Tabel Lowongan Tersimpan (Bookmark)
+-- 5. Tabel Bookmark (Lowongan Tersimpan)
+DROP TABLE IF EXISTS bookmark CASCADE;
 CREATE TABLE bookmark (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
@@ -99,6 +111,7 @@ CREATE TABLE bookmark (
 -- ============================================
 
 -- 6. Tabel Riwayat Status (untuk tracer study)
+DROP TABLE IF EXISTS riwayat_status CASCADE;
 CREATE TABLE riwayat_status (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
@@ -124,7 +137,8 @@ CREATE TABLE riwayat_status (
     CONSTRAINT tgl_valid CHECK (tanggal_selesai IS NULL OR tanggal_selesai >= tanggal_mulai)
 );
 
--- 7. Tabel Pencarian Kerja (khusus ALUMNI menganggur)
+-- 7. Tabel Pencarian Kerja (khusus alumni yang belum bekerja)
+DROP TABLE IF EXISTS pencarian_kerja CASCADE;
 CREATE TABLE pencarian_kerja (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
@@ -143,9 +157,10 @@ CREATE TABLE pencarian_kerja (
     UNIQUE(pengguna_id)
 );
 
--- 8. Tabel Check-in Status (update berkala dari ALUMNI)
+-- 8. Tabel Check-in Status (update berkala dari alumni)
+DROP TABLE IF EXISTS checkin_status CASCADE;
 CREATE TABLE checkin_status (
-   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     status_checkin status_pekerjaan NOT NULL,
     catatan TEXT,
@@ -188,15 +203,19 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS update_pengguna_timestamp ON pengguna;
 CREATE TRIGGER update_pengguna_timestamp BEFORE UPDATE ON pengguna 
 FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
+DROP TRIGGER IF EXISTS update_perusahaan_timestamp ON perusahaan;
 CREATE TRIGGER update_perusahaan_timestamp BEFORE UPDATE ON perusahaan 
 FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
+DROP TRIGGER IF EXISTS update_lowongan_timestamp ON lowongan;
 CREATE TRIGGER update_lowongan_timestamp BEFORE UPDATE ON lowongan 
 FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
+DROP TRIGGER IF EXISTS update_lamaran_timestamp ON lamaran;
 CREATE TRIGGER update_lamaran_timestamp BEFORE UPDATE ON lamaran 
 FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -204,7 +223,6 @@ FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 CREATE OR REPLACE FUNCTION update_pengguna_status()
 RETURNS TRIGGER AS $$
 BEGIN
-    -- Update status pengguna dengan status terbaru yang belum selesai
     UPDATE pengguna 
     SET status_saat_ini = NEW.status_baru
     WHERE id = NEW.pengguna_id;
@@ -212,6 +230,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trigger_update_status_pengguna ON riwayat_status;
 CREATE TRIGGER trigger_update_status_pengguna
 AFTER INSERT ON riwayat_status
 FOR EACH ROW
@@ -231,6 +250,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trigger_akhiri_status ON riwayat_status;
 CREATE TRIGGER trigger_akhiri_status
 BEFORE INSERT ON riwayat_status
 FOR EACH ROW
@@ -242,6 +262,20 @@ EXECUTE FUNCTION akhiri_status_sebelumnya();
 
 -- Fungsi untuk set password (bcrypt)
 CREATE OR REPLACE FUNCTION set_password(p_nisn TEXT, p_password TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE pengguna
+    SET kata_sandi = crypt(p_password, gen_salt('bf'))
+    WHERE nisn = p_nisn;
+    RETURN FOUND;
+END;
+$$;
+
+-- Fungsi alternatif untuk update password (kompatibilitas)
+CREATE OR REPLACE FUNCTION update_password_direct(p_nisn TEXT, p_password TEXT)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -279,7 +313,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- VIEW (LAPORAN & STATISTIK)
 -- ============================================
 
--- 1. Ringkasan status ALUMNI berdasarkan angkatan
+-- 1. Ringkasan status alumni berdasarkan angkatan
 CREATE OR REPLACE VIEW statistik_alumni AS
 SELECT 
     angkatan,
@@ -289,7 +323,7 @@ SELECT
     COUNT(*) FILTER (WHERE status_saat_ini = 'MENGANGGUR') AS menganggur,
     ROUND(COUNT(*) FILTER (WHERE status_saat_ini = 'BEKERJA') * 100.0 / NULLIF(COUNT(*), 0), 2) AS persentase_bekerja
 FROM pengguna
-WHERE peran = 'ALUMNI'
+WHERE peran = 'alumni'
 GROUP BY angkatan
 ORDER BY angkatan DESC;
 
@@ -312,10 +346,10 @@ SELECT
     EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.dibuat_pada)) AS tahun_setelah_lulus
 FROM pengguna p
 LEFT JOIN riwayat_status rs ON p.id = rs.pengguna_id AND rs.tanggal_selesai IS NULL
-WHERE p.peran = 'ALUMNI'
+WHERE p.peran = 'alumni'
 ORDER BY p.angkatan DESC, p.nama;
 
--- 3. Laporan ALUMNI yang belum bekerja (menganggur)
+-- 3. Laporan alumni yang belum bekerja (menganggur)
 CREATE OR REPLACE VIEW laporan_pengangguran AS
 SELECT 
     p.angkatan,
@@ -326,7 +360,7 @@ SELECT
     pc.kesulitan
 FROM pengguna p
 LEFT JOIN pencarian_kerja pc ON p.id = pc.pengguna_id
-WHERE p.peran = 'ALUMNI' AND p.status_saat_ini = 'MENGANGGUR'
+WHERE p.peran = 'alumni' AND p.status_saat_ini = 'MENGANGGUR'
 GROUP BY p.angkatan, p.jurusan, pc.posisi_dicari, pc.kesulitan
 ORDER BY p.angkatan DESC, jumlah DESC;
 
@@ -350,20 +384,30 @@ WHERE l.is_active = true
 GROUP BY l.id, p.nama
 ORDER BY l.dibuat_pada DESC;
 
-
 -- ============================================
 -- NONAKTIFKAN RLS SEMENTARA
 -- ============================================
--- (Untuk keperluan development, nanti bisa diaktifkan dengan policy)
 
-ALTER TABLE pengguna DISABLE ROW LEVEL SECURITY;
-ALTER TABLE perusahaan DISABLE ROW LEVEL SECURITY;
-ALTER TABLE lowongan DISABLE ROW LEVEL SECURITY;
-ALTER TABLE lamaran DISABLE ROW LEVEL SECURITY;
-ALTER TABLE bookmark DISABLE ROW LEVEL SECURITY;
-ALTER TABLE riwayat_status DISABLE ROW LEVEL SECURITY;
-ALTER TABLE pencarian_kerja DISABLE ROW LEVEL SECURITY;
-ALTER TABLE checkin_status DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS pengguna DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS perusahaan DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS lowongan DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS lamaran DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS bookmark DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS riwayat_status DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS pencarian_kerja DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS checkin_status DISABLE ROW LEVEL SECURITY;
+
+-- ============================================
+-- VERIFIKASI
+-- ============================================
+
+DO $$
+DECLARE
+    table_count INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO table_count FROM pg_tables WHERE schemaname = 'public';
+    RAISE NOTICE '✅ Database berhasil dimigrasi! % tabel telah dibuat.', table_count;
+END $$;
 
 -- ============================================
 -- CATATAN PENGGUNAAN
@@ -383,4 +427,10 @@ SELECT * FROM tracer_study;
 
 LIHAT LOWONGAN AKTIF:
 SELECT * FROM lowongan_aktif;
+
+LIHAT LAPORAN PENGANGGURAN:
+SELECT * FROM laporan_pengangguran;
+
+LIHAT SEMUA TABEL:
+SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;
 */
