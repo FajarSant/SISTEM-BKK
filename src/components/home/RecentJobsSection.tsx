@@ -80,7 +80,7 @@ export async function RecentJobsSection() {
             </h2>
             <p className="text-slate-500 text-lg">Temukan peluang karir terbaik untuk masa depanmu</p>
           </div>
-          <Button variant="ghost" asChild className="font-bold text-primary gap-2 hover:gap-3 transition-all duration-300 group">
+          <Button variant="ghost"  className="font-bold text-primary gap-2 hover:gap-3 transition-all duration-300 group">
             <Link href="/lowongan">
               Lihat Semua Lowongan
             </Link>
@@ -136,7 +136,7 @@ export async function RecentJobsSection() {
                 </CardContent>
 
                 <CardFooter className="pt-0">
-                  <Button asChild variant="default" className="w-full rounded-xl font-semibold">
+                  <Button  variant="default" className="w-full rounded-xl font-semibold">
                     <Link href={`/lowongan/${job.id}`}>Lihat Detail</Link>
                   </Button>
                 </CardFooter>

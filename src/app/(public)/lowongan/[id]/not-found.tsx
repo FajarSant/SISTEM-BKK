@@ -21,7 +21,7 @@ export default function LowonganNotFound() {
             Maaf, lowongan yang Anda cari tidak tersedia atau telah dihapus.
           </p>
           
-          <Button asChild>
+          <Button>
             <Link href="/lowongan" className="gap-2">
               <ArrowLeft className="w-4 h-4" />
               Kembali ke Daftar Lowongan

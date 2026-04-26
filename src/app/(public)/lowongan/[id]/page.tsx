@@ -420,7 +420,6 @@ export default async function LowonganDetailPage({ params }: PageProps) {
 
                   <Button
                     variant="outline"
-                    asChild
                     className="w-full rounded-xl"
                   >
                     <Link href={`/perusahaan/${lowongan.perusahaan.id}`}>

@@ -208,7 +208,7 @@ export default function PerusahaanPage() {
                               <p className="text-sm font-black text-slate-900">{company.lowongan_count || 0} Tersedia</p>
                             </div>
                           </div>
-                          <Button variant="ghost" size="icon" className="rounded-full hover:bg-primary/5 hover:text-primary transition-all group/btn" asChild>
+                          <Button variant="ghost" size="icon" className="rounded-full hover:bg-primary/5 hover:text-primary transition-all group/btn">
                             <Link href={`/perusahaan/${company.id}`}>
                               <ArrowRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
                             </Link>

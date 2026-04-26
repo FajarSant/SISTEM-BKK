@@ -92,7 +92,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
             {!user ? (
               <>
                 <Button
-                  asChild
+                  
                   size="lg"
                   className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition"
                 >
@@ -103,7 +103,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                 </Button>
 
                 <Button
-                  asChild
+                  
                   size="lg"
                   variant="outline"
                   className="h-14 px-8 rounded-2xl bg-white/10 border-white/20 text-white hover:bg-white/20"
@@ -114,7 +114,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
             ) : (
               <>
                 <Button
-                  asChild
+                  
                   size="lg"
                   className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition"
                 >
@@ -122,7 +122,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                 </Button>
 
                 <Button
-                  asChild
+                  
                   size="lg"
                   variant="outline"
                   className="h-14 px-8 rounded-2xl bg-white/10 border-white/20 text-white hover:bg-white/20"
