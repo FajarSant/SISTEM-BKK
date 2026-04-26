@@ -1,17 +1,10 @@
-import { NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME } from '@/lib/session';
-
-export const runtime = 'nodejs';
+// app/api/auth/logout/route.ts
+import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 
 export async function POST() {
-  const res = NextResponse.json({ success: true, message: 'Logout berhasil' });
-  res.cookies.set(SESSION_COOKIE_NAME, '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  });
-  return res;
+  const cookieStore = await cookies()
+  cookieStore.delete('token')
+  
+  return NextResponse.json({ success: true })
 }
-

@@ -1,35 +1,35 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabaseAdmin';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
-import { handleError, AppError } from '@/utils/error-handler';
+// app/api/auth/me/route.ts
+import { NextRequest, NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
+import jwt from 'jsonwebtoken'
+import { supabase } from '@/lib/supabase/client'
 
-export const runtime = 'nodejs';
+const JWT_SECRET = process.env.JWT_SECRET!
 
-export async function GET(req: NextRequest) {
+export async function GET(request: NextRequest) {
   try {
-    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-    if (!token) throw new AppError('Unauthorized', 401);
+    const cookieStore = await cookies()
+    const token = cookieStore.get('token')?.value
 
-    const session = verifySessionToken(token);
-    if (!session) throw new AppError('Unauthorized', 401);
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
 
-    const supabase = createAdminClient();
-    const { data: pengguna, error } = await supabase
+    const decoded = jwt.verify(token, JWT_SECRET) as any
+    
+    // Get user data from database
+    const { data: user, error } = await supabase
       .from('pengguna')
-      .select('id, nama_lengkap, peran, nisn')
-      .eq('id', session.pengguna_id)
-      .single();
+      .select('id, nisn, nama, email, peran, telepon, alamat, angkatan, jurusan, status_saat_ini, is_active')
+      .eq('id', decoded.userId)
+      .single()
 
-    if (error) throw error;
-    if (!pengguna) throw new AppError('Unauthorized', 401);
+    if (error || !user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    }
 
-    return NextResponse.json({
-      success: true,
-      message: 'OK',
-      data: { pengguna },
-    });
+    return NextResponse.json({ user })
   } catch (error) {
-    return handleError(error);
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 }
-

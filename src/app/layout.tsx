@@ -1,6 +1,9 @@
+// src/app/layout.tsx (dengan loading state)
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider } from "@/contexts/AuthContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -17,9 +20,6 @@ export const metadata: Metadata = {
   description: "Platform Bursa Kerja Khusus (BKK) SMK untuk menghubungkan alumni dengan perusahaan mitra terbaik.",
 };
 
-import { Toaster } from "@/components/ui/sonner";
-
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -32,8 +32,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        {children}
-        <Toaster position="top-center" richColors />
+        <AuthProvider>
+          {children}
+          <Toaster position="top-center" richColors />
+        </AuthProvider>
       </body>
     </html>
   );

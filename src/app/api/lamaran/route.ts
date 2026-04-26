@@ -1,75 +1,180 @@
+// src/app/api/lamaran/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabaseServer';
-import { LamaranRepository } from '@/modules/lamaran/lamaran.repository';
-import { LowonganRepository } from '@/modules/lowongan/lowongan.repository';
-import { LamaranService } from '@/modules/lamaran/lamaran.service';
-import { PenggunaRepository } from '@/modules/pengguna/pengguna.repository';
-import { createLamaranSchema } from '@/utils/validator';
-import { handleError, AppError } from '@/utils/error-handler';
+import { supabase } from '@/lib/supabase/client';
+import { verifyToken } from '@/lib/auth/utils';
 
-export async function POST(req: NextRequest) {
+// GET - Get user's applications
+export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      throw new AppError('Unauthorized', 401);
+    const token = request.cookies.get('token')?.value;
+    if (!token) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized' },
+        { status: 401 }
+      );
     }
-
-    const body = await req.json();
-    const validatedData = createLamaranSchema.parse(body);
-
-    const penggunaRepo = new PenggunaRepository(supabase);
-    const profile = await penggunaRepo.findByAuthId(user.id);
-
-    if (!profile) {
-      throw new AppError('Profil pengguna tidak ditemukan. Silakan lengkapi profil Anda.', 404);
+    
+    const payload = await verifyToken(token);
+    if (!payload) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid token' },
+        { status: 401 }
+      );
     }
-
-    const lowonganRepo = new LowonganRepository(supabase);
-    const lamaranRepo = new LamaranRepository(supabase);
-    const service = new LamaranService(lamaranRepo, lowonganRepo);
-
-    const data = await service.applyLowongan(profile.id, validatedData);
-
+    
+    const searchParams = request.nextUrl.searchParams;
+    const status = searchParams.get('status');
+    
+    let query = supabase
+      .from('lamaran')
+      .select(`
+        *,
+        lowongan:lowongan_id (
+          id,
+          judul,
+          tipe_pekerjaan,
+          lokasi,
+          perusahaan:perusahaan_id (
+            id,
+            nama,
+            logo
+          )
+        )
+      `)
+      .eq('pengguna_id', payload.userId);
+    
+    if (status) {
+      query = query.eq('status', status);
+    }
+    
+    const { data: lamaran, error } = await query
+      .order('tanggal_lamar', { ascending: false });
+    
+    if (error) {
+      console.error('Fetch applications error:', error);
+      return NextResponse.json(
+        { success: false, message: 'Gagal mengambil data lamaran' },
+        { status: 500 }
+      );
+    }
+    
     return NextResponse.json({
       success: true,
-      message: 'Berhasil melamar lowongan',
-      data,
-    }, { status: 201 });
+      data: lamaran
+    });
+    
   } catch (error) {
-    return handleError(error);
+    console.error('Lamaran API error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Terjadi kesalahan pada server' },
+      { status: 500 }
+    );
   }
 }
 
-export async function GET() {
+// POST - Create new application
+export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      throw new AppError('Unauthorized', 401);
+    const token = request.cookies.get('token')?.value;
+    if (!token) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized' },
+        { status: 401 }
+      );
     }
-
-    const penggunaRepo = new PenggunaRepository(supabase);
-    const profile = await penggunaRepo.findByAuthId(user.id);
-
-    if (!profile) {
-      throw new AppError('Profil tidak ditemukan', 404);
+    
+    const payload = await verifyToken(token);
+    if (!payload) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid token' },
+        { status: 401 }
+      );
     }
-
-    const lowonganRepo = new LowonganRepository(supabase);
-    const lamaranRepo = new LamaranRepository(supabase);
-    const service = new LamaranService(lamaranRepo, lowonganRepo);
-
-    const data = await service.getMyLamaran(profile.id);
-
+    
+    const body = await request.json();
+    
+    if (!body.lowongan_id) {
+      return NextResponse.json(
+        { success: false, message: 'Lowongan ID wajib diisi' },
+        { status: 400 }
+      );
+    }
+    
+    // Check if already applied
+    const { data: existingLamaran } = await supabase
+      .from('lamaran')
+      .select('id')
+      .eq('pengguna_id', payload.userId)
+      .eq('lowongan_id', body.lowongan_id)
+      .single();
+    
+    if (existingLamaran) {
+      return NextResponse.json(
+        { success: false, message: 'Anda sudah melamar untuk lowongan ini' },
+        { status: 400 }
+      );
+    }
+    
+    // Check if lowongan exists and is active
+    const { data: lowongan, error: lowonganError } = await supabase
+      .from('lowongan')
+      .select('id, is_active, tanggal_berakhir')
+      .eq('id', body.lowongan_id)
+      .single();
+    
+    if (lowonganError || !lowongan) {
+      return NextResponse.json(
+        { success: false, message: 'Lowongan tidak ditemukan' },
+        { status: 404 }
+      );
+    }
+    
+    if (!lowongan.is_active) {
+      return NextResponse.json(
+        { success: false, message: 'Lowongan sudah tidak aktif' },
+        { status: 400 }
+      );
+    }
+    
+    if (lowongan.tanggal_berakhir && new Date(lowongan.tanggal_berakhir) < new Date()) {
+      return NextResponse.json(
+        { success: false, message: 'Lowongan sudah melewati batas akhir pendaftaran' },
+        { status: 400 }
+      );
+    }
+    
+    // Create application
+    const { data: lamaran, error } = await supabase
+      .from('lamaran')
+      .insert({
+        pengguna_id: payload.userId,
+        lowongan_id: body.lowongan_id,
+        resume_url: body.resume_url || null,
+        catatan: body.catatan || null,
+        status: 'DIPROSES'
+      })
+      .select()
+      .single();
+    
+    if (error) {
+      console.error('Create application error:', error);
+      return NextResponse.json(
+        { success: false, message: 'Gagal mengirim lamaran' },
+        { status: 500 }
+      );
+    }
+    
     return NextResponse.json({
       success: true,
-      message: 'Berhasil mengambil data lamaran',
-      data,
+      data: lamaran,
+      message: 'Lamaran berhasil dikirim'
     });
+    
   } catch (error) {
-    return handleError(error);
+    console.error('Create lamaran error:', error);
+    return NextResponse.json(
+      { success: false, message: 'Terjadi kesalahan pada server' },
+      { status: 500 }
+    );
   }
 }

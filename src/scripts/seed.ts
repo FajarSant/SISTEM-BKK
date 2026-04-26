@@ -1,19 +1,12 @@
 ﻿import { createClient } from '@supabase/supabase-js';
 import * as dotenv from 'dotenv';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 // Load environment variables
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-if (!supabaseUrl || !supabaseServiceKey) {
-  console.error('❌ Environment variables tidak lengkap!');
-  process.exit(1);
-}
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: {
@@ -22,216 +15,220 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   }
 });
 
-// Utility functions
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-const log = {
-  info: (msg: string) => console.log(`ℹ️ ${msg}`),
-  success: (msg: string) => console.log(`✅ ${msg}`),
-  error: (msg: string) => console.log(`❌ ${msg}`),
-  warn: (msg: string) => console.log(`⚠️ ${msg}`),
-  progress: (msg: string) => console.log(`🔄 ${msg}`),
-  title: (msg: string) => console.log(`\n📌 ${msg}`)
-};
-
-async function clearTable(tableName: string) {
-  try {
-    const { error } = await supabase.from(tableName).delete().neq('id', 0);
-    if (error && !error.message.includes('does not exist')) {
-      log.warn(`Gagal membersihkan ${tableName}: ${error.message}`);
-    } else {
-      log.info(`Membersihkan tabel ${tableName}`);
+// Helper function to disable RLS on all tables
+async function disableRLS() {
+  console.log('🔓 Disabling RLS on all tables...');
+  
+  const tables = [
+    'perusahaan', 'pengguna', 'lowongan', 'lamaran', 
+    'bookmark', 'riwayat_status', 'pencarian_kerja', 'status_checkins'
+  ];
+  
+  for (const table of tables) {
+    try {
+      // Try to disable RLS using SQL function
+      const { error } = await supabase.rpc('exec_sql', { 
+        sql_query: `ALTER TABLE ${table} DISABLE ROW LEVEL SECURITY;` 
+      });
+      if (error && !error.message.includes('function')) {
+        console.log(`⚠️ Could not disable RLS on ${table}: ${error.message}`);
+      }
+    } catch (e) {
+      // If RPC doesn't exist, continue anyway
+      console.log(`ℹ️ Skipping RLS disable for ${table} (exec_sql function not available)`);
     }
-  } catch (error) {
-    // Abaikan error
   }
 }
 
 async function seed() {
-  console.log('\n🚀 ========== MULAI SEEDING DATABASE ==========\n');
+  console.log('🚀 Starting seeding process...');
+  console.log('⚠️ Make sure you have disabled RLS on all tables in Supabase dashboard or run the SQL script first!');
 
   try {
-    // Test koneksi
-    const { error: testError } = await supabase.from('pengguna').select('count', { count: 'exact', head: true });
-    if (testError) {
-      log.error(`Tidak dapat terhubung ke Supabase: ${testError.message}`);
-      log.info('\nPastikan migration sudah dijalankan di Supabase SQL Editor!');
-      process.exit(1);
+    // Try to disable RLS (optional - will continue if fails)
+    await disableRLS();
+
+    // ============================================
+    // 1. Seed Perusahaan
+    // ============================================
+    console.log('🏢 Seeding Perusahaan...');
+    
+    // Clear existing data (optional)
+    const { error: clearError } = await supabase.from('perusahaan').delete().neq('id', 0);
+    if (clearError && !clearError.message.includes('does not exist')) {
+      console.log(`⚠️ Could not clear perusahaan: ${clearError.message}`);
     }
-
-    log.success('Koneksi ke Supabase berhasil');
-
-    // ============================================
-    // 1. SEED PERUSAHAAN
-    // ============================================
-    log.title('[1/8] Seeding Perusahaan');
-    await clearTable('perusahaan');
-
-    const perusahaanData = [
+    
+    const companiesData = [
       {
         nama: 'PT Teknologi Nusantara',
-        logo: 'https://logo.clearbit.com/teknusa.co.id',
+        deskripsi: 'Perusahaan teknologi terkemuka di Indonesia fokus pada pengembangan perangkat lunak.',
         alamat: 'Jl. Sudirman No. 123, Jakarta Selatan',
+        website: 'https://teknusa.co.id',
         email: 'hrd@teknusa.co.id',
         telepon: '021-1234567',
-        website: 'https://teknusa.co.id',
-        deskripsi: 'Perusahaan teknologi terkemuka di Indonesia yang fokus pada pengembangan perangkat lunak.'
-      },
-      {
-        nama: 'Gojek Indonesia',
-        logo: 'https://logo.clearbit.com/gojek.com',
-        alamat: 'Gojek Tower, Jl. TB Simatupang Kav. 89, Jakarta Selatan',
-        email: 'career@gojek.com',
-        telepon: '021-1238888',
-        website: 'https://gojek.com',
-        deskripsi: 'Decacorn teknologi Indonesia, penyedia layanan on-demand terbesar.'
-      },
-      {
-        nama: 'Tokopedia',
-        logo: 'https://logo.clearbit.com/tokopedia.com',
-        alamat: 'Tokopedia Tower, Jl. Jend. Sudirman Kav. 52-53, Jakarta',
-        email: 'recruit@tokopedia.com',
-        telepon: '021-5556789',
-        website: 'https://tokopedia.com',
-        deskripsi: 'Platform e-commerce terbesar di Indonesia.'
-      },
-      {
-        nama: 'PT Astra Otomotif',
-        logo: 'https://logo.clearbit.com/astra.co.id',
-        alamat: 'Jl. Gaya Motor Raya No. 8, Jakarta Utara',
-        email: 'recruitment@astra.co.id',
-        telepon: '021-8889999',
-        website: 'https://astra.co.id',
-        deskripsi: 'Perusahaan otomotif terkemuka di Indonesia.'
+        gambar: 'https://logo.clearbit.com/teknusa.co.id',
       },
       {
         nama: 'Creative Hub Indonesia',
-        logo: 'https://logo.clearbit.com/creativehub.id',
+        deskripsi: 'Agensi kreatif yang berfokus pada desain grafis dan pemasaran digital.',
         alamat: 'Jl. Braga No. 45, Bandung',
+        website: 'https://creativehub.id',
         email: 'jobs@creativehub.id',
         telepon: '022-7654321',
-        website: 'https://creativehub.id',
-        deskripsi: 'Agensi kreatif yang berfokus pada desain grafis dan pemasaran digital.'
+        gambar: 'https://logo.clearbit.com/creativehub.id',
+      },
+      {
+        nama: 'Global Connect Net',
+        deskripsi: 'Penyedia layanan infrastruktur jaringan dan keamanan siber.',
+        alamat: 'Jl. Pemuda No. 88, Surabaya',
+        website: 'https://globalconnect.net',
+        email: 'recruitment@globalconnect.net',
+        telepon: '031-9876543',
+        gambar: 'https://logo.clearbit.com/globalconnect.net',
       },
       {
         nama: 'PT Bank Digital Indonesia',
+        deskripsi: 'Bank digital terdepan dengan layanan finansial modern.',
         alamat: 'Jl. Gatot Subroto No. 50, Jakarta Pusat',
+        website: 'https://bankdigital.id',
         email: 'karir@bankdigital.id',
         telepon: '021-5551234',
-        website: 'https://bankdigital.id',
-        deskripsi: 'Bank digital terdepan dengan layanan finansial modern.'
+        gambar: null,
       },
       {
         nama: 'StartUp Edukasi Nusantara',
+        deskripsi: 'Platform edukasi online untuk siswa SMK.',
         alamat: 'Jl. Pahlawan No. 12, Yogyakarta',
+        website: 'https://edunusa.id',
         email: 'hr@edunusa.id',
         telepon: '0274-123456',
-        website: 'https://edunusa.id',
-        deskripsi: 'Platform edukasi online untuk siswa SMK.'
+        gambar: null,
       },
       {
-        nama: 'PT Shopee Indonesia',
-        logo: 'https://logo.clearbit.com/shopee.co.id',
-        alamat: 'Gedung Bapindo, Jl. Jend. Sudirman Kav. 54-55, Jakarta',
-        email: 'recruitment@shopee.co.id',
-        telepon: '021-7778889',
-        website: 'https://shopee.co.id',
-        deskripsi: 'Platform e-commerce terkemuka di Asia Tenggara.'
+        nama: 'PT Astra Otomotif',
+        deskripsi: 'Perusahaan otomotif terkemuka di Indonesia.',
+        alamat: 'Jl. Gaya Motor Raya No. 8, Jakarta Utara',
+        website: 'https://astra.co.id',
+        email: 'recruitment@astra.co.id',
+        telepon: '021-8889999',
+        gambar: null,
+      },
+      {
+        nama: 'Gojek Indonesia',
+        deskripsi: 'Decacorn teknologi Indonesia, penyedia layanan on-demand.',
+        alamat: 'Gojek Tower, Jl. TB Simatupang Kav. 89, Jakarta Selatan',
+        website: 'https://gojek.com',
+        email: 'career@gojek.com',
+        telepon: '021-1238888',
+        gambar: 'https://logo.clearbit.com/gojek.com',
+      },
+      {
+        nama: 'Tokopedia',
+        deskripsi: 'Platform e-commerce terbesar di Indonesia.',
+        alamat: 'Tokopedia Tower, Jl. Jend. Sudirman Kav. 52-53, Jakarta',
+        website: 'https://tokopedia.com',
+        email: 'recruit@tokopedia.com',
+        telepon: '021-5556789',
+        gambar: 'https://logo.clearbit.com/tokopedia.com',
       }
     ];
 
-    const { data: perusahaan, error: perusahaanError } = await supabase
+    let companies;
+    const { data: insertedCompanies, error: companyError } = await supabase
       .from('perusahaan')
-      .insert(perusahaanData)
+      .insert(companiesData)
       .select();
 
-    if (perusahaanError) throw perusahaanError;
-    log.success(`${perusahaan?.length || 0} perusahaan berhasil ditambahkan`);
+    if (companyError) {
+      console.error('Error inserting companies:', companyError);
+      throw companyError;
+    }
+    
+    companies = insertedCompanies;
+    console.log(`✅ ${companies?.length || 0} Perusahaan seeded!`);
 
     // ============================================
-    // 2. SEED PENGGUNA (DIPERBAIKI)
+    // 2. Seed Pengguna (with NISN-based login)
     // ============================================
-    log.title('[2/8] Seeding Pengguna');
-    await clearTable('pengguna');
-
-    const penggunaData = [
+    console.log('👥 Seeding Pengguna...');
+    
+    // Clear existing users (optional, be careful!)
+    const { error: clearUsersError } = await supabase.from('pengguna').delete().neq('id', 0);
+    if (clearUsersError && !clearUsersError.message.includes('does not exist')) {
+      console.log(`⚠️ Could not clear pengguna: ${clearUsersError.message}`);
+    }
+    
+    const users = [
       // Admin
       {
         nisn: '1111111111',
-        nama: 'Administrator BKK',
         email: 'admin@bkk.sch.id',
-        peran: 'admin',
+        nama_lengkap: 'Administrator BKK',
+        peran: 'ADMIN',
         telepon: '081234567890',
         alamat: 'Jl. Pendidikan No. 1, Jakarta',
+        bio: 'Admin utama BKK SMK',
         password: 'admin123'
       },
-      // Siswa
+      // Students (active)
       {
         nisn: '1234567890',
-        nama: 'Ahmad Fauzi',
         email: 'ahmad.fauzi@student.com',
-        peran: 'siswa',
+        nama_lengkap: 'Ahmad Fauzi',
+        peran: 'SISWA',
         telepon: '081234567891',
         alamat: 'Jl. Merdeka No. 10, Jakarta',
-        tanggal_lahir: '2007-05-15',
-        jenis_kelamin: 'L',
+        bio: 'Siswa RPL, tertarik pada web development',
         angkatan: 2025,
         jurusan: 'RPL',
-        status_saat_ini: 'SEKOLAH',
         password: 'siswa123'
       },
       {
         nisn: '1234567891',
-        nama: 'Siti Aisyah',
         email: 'siti.aisyah@student.com',
-        peran: 'siswa',
+        nama_lengkap: 'Siti Aisyah',
+        peran: 'SISWA',
         telepon: '081234567892',
         alamat: 'Jl. Sudirman No. 15, Bandung',
-        tanggal_lahir: '2007-08-22',
-        jenis_kelamin: 'P',
+        bio: 'Siswa TKJ, hobi networking',
         angkatan: 2025,
         jurusan: 'TKJ',
-        status_saat_ini: 'SEKOLAH',
         password: 'siswa123'
       },
       {
         nisn: '1234567892',
-        nama: 'Budi Santoso',
         email: 'budi.santoso@student.com',
-        peran: 'siswa',
+        nama_lengkap: 'Budi Santoso',
+        peran: 'SISWA',
         telepon: '081234567893',
         alamat: 'Jl. Diponegoro No. 5, Surabaya',
-        tanggal_lahir: '2007-03-10',
-        jenis_kelamin: 'L',
+        bio: 'Siswa MM, suka desain grafis',
         angkatan: 2025,
         jurusan: 'MM',
-        status_saat_ini: 'SEKOLAH',
         password: 'siswa123'
       },
       {
         nisn: '1234567893',
-        nama: 'Diana Kartika',
         email: 'diana.kartika@student.com',
-        peran: 'siswa',
+        nama_lengkap: 'Diana Kartika',
+        peran: 'SISWA',
         telepon: '081234567894',
         alamat: 'Jl. Thamrin No. 8, Medan',
-        tanggal_lahir: '2007-11-30',
-        jenis_kelamin: 'P',
+        bio: 'Siswa RPL, target jadi fullstack developer',
         angkatan: 2025,
         jurusan: 'RPL',
-        status_saat_ini: 'SEKOLAH',
         password: 'siswa123'
       },
       // Alumni Bekerja
       {
         nisn: '2022123456',
-        nama: 'Rini Wulandari',
         email: 'rini.wulandari@alumni.com',
-        peran: 'alumni',
+        nama_lengkap: 'Rini Wulandari',
+        peran: 'ALUMNI',
         telepon: '081234567895',
         alamat: 'Jl. Gatot Subroto No. 12, Jakarta',
-        tanggal_lahir: '2004-05-20',
-        jenis_kelamin: 'P',
+        bio: 'Web Developer dengan pengalaman 2 tahun',
         angkatan: 2022,
         jurusan: 'RPL',
         status_saat_ini: 'BEKERJA',
@@ -239,13 +236,12 @@ async function seed() {
       },
       {
         nisn: '2022123457',
-        nama: 'Joko Susilo',
         email: 'joko.susilo@alumni.com',
-        peran: 'alumni',
+        nama_lengkap: 'Joko Susilo',
+        peran: 'ALUMNI',
         telepon: '081234567896',
         alamat: 'Jl. Pemuda No. 20, Surabaya',
-        tanggal_lahir: '2004-08-14',
-        jenis_kelamin: 'L',
+        bio: 'Network Engineer bersertifikasi CCNA',
         angkatan: 2022,
         jurusan: 'TKJ',
         status_saat_ini: 'BEKERJA',
@@ -254,13 +250,12 @@ async function seed() {
       // Alumni Kuliah
       {
         nisn: '2023123456',
-        nama: 'Agus Salim',
         email: 'agus.salim@alumni.com',
-        peran: 'alumni',
+        nama_lengkap: 'Agus Salim',
+        peran: 'ALUMNI',
         telepon: '081234567897',
         alamat: 'Jl. Pendidikan No. 25, Jakarta',
-        tanggal_lahir: '2005-02-10',
-        jenis_kelamin: 'L',
+        bio: 'Software Engineer di Gojek',
         angkatan: 2023,
         jurusan: 'RPL',
         status_saat_ini: 'KULIAH',
@@ -268,519 +263,494 @@ async function seed() {
       },
       {
         nisn: '2023123457',
-        nama: 'Nina Herlina',
         email: 'nina.herlina@alumni.com',
-        peran: 'alumni',
+        nama_lengkap: 'Nina Herlina',
+        peran: 'ALUMNI',
         telepon: '081234567898',
         alamat: 'Jl. Ilmu No. 8, Yogyakarta',
-        tanggal_lahir: '2005-09-25',
-        jenis_kelamin: 'P',
+        bio: 'Mahasiswa Teknik Informatika UGM',
         angkatan: 2023,
         jurusan: 'RPL',
         status_saat_ini: 'KULIAH',
         password: 'alumni123'
       },
-      // Alumni Menganggur
+      // Alumni Belum Bekerja
       {
         nisn: '2024123456',
-        nama: 'Toni Wijaya',
         email: 'toni.wijaya@alumni.com',
-        peran: 'alumni',
+        nama_lengkap: 'Toni Wijaya',
+        peran: 'ALUMNI',
         telepon: '081234567900',
         alamat: 'Jl. Harapan No. 15, Jakarta',
-        tanggal_lahir: '2006-07-19',
-        jenis_kelamin: 'L',
+        bio: 'Fresh graduate RPL, mencari kerja',
         angkatan: 2024,
         jurusan: 'RPL',
-        status_saat_ini: 'MENGANGGUR',
+        status_saat_ini: 'BELUM_BEKERJA',
         password: 'alumni123'
       },
       {
         nisn: '2024123457',
-        nama: 'Lina Marlina',
         email: 'lina.marlina@alumni.com',
-        peran: 'alumni',
+        nama_lengkap: 'Lina Marlina',
+        peran: 'ALUMNI',
         telepon: '081234567901',
         alamat: 'Jl. Cendekia No. 7, Surabaya',
-        tanggal_lahir: '2006-11-12',
-        jenis_kelamin: 'P',
+        bio: 'Lulusan TKJ, siap bekerja',
         angkatan: 2024,
         jurusan: 'TKJ',
-        status_saat_ini: 'MENGANGGUR',
+        status_saat_ini: 'BELUM_BEKERJA',
         password: 'alumni123'
       }
     ];
 
     const insertedUsers = [];
-
-    for (const user of penggunaData) {
-      const { password, ...userData } = user;
-
-      // Insert dengan kata_sandi sementara (akan diupdate dengan set_password)
+    
+    for (const user of users) {
+      // Build insert object with all available fields
+      const userData: any = {
+        nisn: user.nisn,
+        email: user.email,
+        nama_lengkap: user.nama_lengkap,
+        peran: user.peran,
+        is_active: true
+      };
+      
+      // Add optional fields if they exist
+      if (user.telepon) userData.telepon = user.telepon;
+      if (user.alamat) userData.alamat = user.alamat;
+      if (user.bio) userData.bio = user.bio;
+      if (user.angkatan) userData.angkatan = user.angkatan;
+      if (user.jurusan) userData.jurusan = user.jurusan;
+      if (user.status_saat_ini) userData.status_saat_ini = user.status_saat_ini;
+      
       const { data: newUser, error: insertError } = await supabase
         .from('pengguna')
-        .insert([{
-          ...userData,
-          is_active: true,
-          kata_sandi: 'temporary_password' // password sementara untuk memenuhi NOT NULL constraint
-        }])
+        .insert(userData)
         .select()
         .single();
 
       if (insertError) {
-        log.error(`Gagal insert user ${user.nisn}: ${insertError.message}`);
+        console.error(`Failed to insert user ${user.nisn}:`, insertError.message);
         continue;
       }
 
-      // Set password yang benar menggunakan fungsi set_password
-      const { error: pwdError } = await supabase.rpc('set_password', {
-        p_nisn: user.nisn,
-        p_password: password
-      });
-
-      if (pwdError) {
-        log.warn(`Gagal set password untuk ${user.nisn}: ${pwdError.message}`);
-      } else {
-        log.success(`Password berhasil diset untuk ${user.nisn}`);
-      }
-
       insertedUsers.push(newUser);
-      log.progress(`User ${user.nama} (${user.nisn}) berhasil ditambahkan`);
-      await sleep(50);
+      console.log(`✅ User ${user.nama_lengkap} (${user.nisn}) created`);
+
+      // Set password using RPC function
+      try {
+        const { error: passwordError } = await supabase.rpc('update_password_direct', {
+          p_nisn: user.nisn,
+          p_password: user.password
+        });
+
+        if (passwordError) {
+          console.log(`⚠️ Could not set password for ${user.nisn}: ${passwordError.message}`);
+          console.log(`ℹ️ You may need to create the update_password_direct function in Supabase`);
+        } else {
+          console.log(`🔑 Password set for ${user.nisn}`);
+        }
+      } catch (e) {
+        console.log(`⚠️ Password function error for ${user.nisn}:`, e);
+      }
     }
 
-    log.success(`${insertedUsers.length} pengguna berhasil ditambahkan`);
+    console.log(`✅ ${insertedUsers.length} Pengguna seeded!`);
+
+    if (!companies || companies.length === 0) {
+      throw new Error('No companies found. Please check perusahaan seeding.');
+    }
 
     // ============================================
-    // 3. SEED LOWONGAN
+    // 3. Seed Lowongan
     // ============================================
-    log.title('[3/8] Seeding Lowongan');
-    await clearTable('lowongan');
-
+    console.log('💼 Seeding Lowongan...');
+    
     const lowonganData = [
       {
-        perusahaan_id: perusahaan[0].id,
+        perusahaan_id: companies[0].id,
         judul: 'Frontend Developer',
         deskripsi: 'Mencari Frontend Developer dengan skill React.js dan Next.js. Fresh graduate dipersilakan.',
-        persyaratan: 'Minimal pengalaman 1 tahun\nMenguasai React.js/Next.js\nMemahami HTML, CSS, JavaScript\nBekerja dalam tim',
-        lokasi: 'Jakarta Selatan (Hybrid)',
-        gaji_minimal: 5000000,
-        gaji_maksimal: 9000000,
-        tipe_pekerjaan: 'FULLTIME',
+        jenis: 'FULLTIME',
+        lokasi: 'Jakarta Selatan',
+        gaji_min: 5000000,
+        gaji_max: 9000000,
         tanggal_berakhir: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
+        is_active: true,
+        apply_url: 'https://teknusa.co.id/career/frontend',
+        contact_email: 'hrd@teknusa.co.id',
+        contact_phone: '021-1234567'
       },
       {
-        perusahaan_id: perusahaan[0].id,
+        perusahaan_id: companies[0].id,
         judul: 'Backend Developer Trainee',
         deskripsi: 'Program pelatihan untuk backend developer junior. Belajar sambil kerja.',
-        persyaratan: 'Lulusan SMK RPL/TKJ\nMemahami dasar-dasar pemrograman\nMau belajar hal baru',
-        lokasi: 'Jakarta Selatan (Remote)',
-        gaji_minimal: 2500000,
-        gaji_maksimal: 3500000,
-        tipe_pekerjaan: 'MAGANG',
+        jenis: 'INTERNSHIP',
+        lokasi: 'Jakarta Selatan (Hybrid)',
+        gaji_min: 2500000,
+        gaji_max: 3500000,
         tanggal_berakhir: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
+        is_active: true,
+        apply_url: 'https://teknusa.co.id/career/backend-trainee',
+        contact_email: 'hrd@teknusa.co.id'
       },
       {
-        perusahaan_id: perusahaan[1].id,
-        judul: 'Software Engineer',
-        deskripsi: 'Bergabung dengan tim engineering Gojek. Minimal pengalaman 1 tahun.',
-        persyaratan: 'Lulusan SMK RPL\nMenguasai minimal 1 bahasa pemrograman\nMemahami Git\nEager to learn',
-        lokasi: 'Jakarta Selatan',
-        gaji_minimal: 8000000,
-        gaji_maksimal: 15000000,
-        tipe_pekerjaan: 'FULLTIME',
-        tanggal_berakhir: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
-      },
-      {
-        perusahaan_id: perusahaan[1].id,
-        judul: 'Data Analyst Intern',
-        deskripsi: 'Magang untuk data analyst pemula di Gojek.',
-        persyaratan: 'Mengenal Excel/Google Sheets\nMemahami basic SQL\nTeliti dan analitis',
-        lokasi: 'Jakarta Selatan',
-        gaji_minimal: 3000000,
-        gaji_maksimal: 4000000,
-        tipe_pekerjaan: 'MAGANG',
-        tanggal_berakhir: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
-      },
-      {
-        perusahaan_id: perusahaan[2].id,
-        judul: 'Product Manager',
-        deskripsi: 'Product Manager untuk e-commerce terbesar. Memahami agile methodology.',
-        persyaratan: 'Pengalaman 2 tahun sebagai PM\nMemahami agile methodology\nKemampuan analisis yang baik',
-        lokasi: 'Jakarta Selatan',
-        gaji_minimal: 10000000,
-        gaji_maksimal: 20000000,
-        tipe_pekerjaan: 'FULLTIME',
-        tanggal_berakhir: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
-      },
-      {
-        perusahaan_id: perusahaan[3].id,
-        judul: 'Teknisi Otomotif',
-        deskripsi: 'Dicari teknisi otomotif untuk bengkel resmi Astra.',
-        persyaratan: 'Lulusan SMK Otomotif\nMemahami mesin kendaraan\nTeliti dan bertanggung jawab',
-        lokasi: 'Jakarta Utara',
-        gaji_minimal: 4000000,
-        gaji_maksimal: 5500000,
-        tipe_pekerjaan: 'FULLTIME',
-        tanggal_berakhir: new Date(Date.now() + 50 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
-      },
-      {
-        perusahaan_id: perusahaan[4].id,
+        perusahaan_id: companies[1].id,
         judul: 'Graphic Designer',
         deskripsi: 'Dicari Graphic Designer kreatif untuk tim marketing. Portfolio required.',
-        persyaratan: 'Menguasai Adobe Photoshop & Illustrator\nMemiliki portfolio desain\nKreatif dan teliti',
+        jenis: 'FULLTIME',
         lokasi: 'Bandung',
-        gaji_minimal: 4000000,
-        gaji_maksimal: 6000000,
-        tipe_pekerjaan: 'FULLTIME',
+        gaji_min: 4000000,
+        gaji_max: 6000000,
         tanggal_berakhir: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
+        is_active: true,
+        apply_url: 'https://creativehub.id/career/graphic-designer',
+        contact_email: 'jobs@creativehub.id'
       },
       {
-        perusahaan_id: perusahaan[4].id,
+        perusahaan_id: companies[1].id,
         judul: 'Content Creator Intern',
         deskripsi: 'Magang untuk membuat konten kreatif untuk media sosial.',
-        persyaratan: 'Aktif di media sosial\nBisa menulis dengan baik\nKreatif dan update trend',
+        jenis: 'INTERNSHIP',
         lokasi: 'Bandung (Remote)',
-        gaji_minimal: 1500000,
-        gaji_maksimal: 2000000,
-        tipe_pekerjaan: 'MAGANG',
+        gaji_min: 1500000,
+        gaji_max: 2000000,
         tanggal_berakhir: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
+        is_active: true,
+        contact_email: 'jobs@creativehub.id'
       },
       {
-        perusahaan_id: perusahaan[5].id,
+        perusahaan_id: companies[2].id,
+        judul: 'Network Engineer',
+        deskripsi: 'Membutuhkan Network Engineer untuk maintenance jaringan. Sertifikasi CCNA nilai plus.',
+        jenis: 'FULLTIME',
+        lokasi: 'Surabaya',
+        gaji_min: 5000000,
+        gaji_max: 7000000,
+        tanggal_berakhir: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        is_active: true,
+        apply_url: 'https://globalconnect.net/career/network-engineer',
+        contact_email: 'recruitment@globalconnect.net'
+      },
+      {
+        perusahaan_id: companies[3].id,
         judul: 'IT Support Staff',
         deskripsi: 'IT Support untuk bank digital terkemuka. Pelatihan akan diberikan.',
-        persyaratan: 'Lulusan TKJ/RPL\nMemahami hardware komputer\nService oriented',
+        jenis: 'FULLTIME',
         lokasi: 'Jakarta Pusat',
-        gaji_minimal: 4500000,
-        gaji_maksimal: 6000000,
-        tipe_pekerjaan: 'FULLTIME',
+        gaji_min: 4500000,
+        gaji_max: 6000000,
         tanggal_berakhir: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
+        is_active: true,
+        contact_email: 'karir@bankdigital.id'
       },
       {
-        perusahaan_id: perusahaan[6].id,
-        judul: 'Junior Web Developer',
-        deskripsi: 'Mencari junior web developer untuk mengembangkan platform edukasi online.',
-        persyaratan: 'Menguasai HTML, CSS, JavaScript\nMengenal framework (React/Vue)\nFresh graduate dipersilakan',
+        perusahaan_id: companies[4].id,
+        judul: 'Frontend Developer Intern',
+        deskripsi: 'Program magang untuk frontend developer di startup edukasi.',
+        jenis: 'INTERNSHIP',
         lokasi: 'Yogyakarta',
-        gaji_minimal: 3500000,
-        gaji_maksimal: 5000000,
-        tipe_pekerjaan: 'FULLTIME',
+        gaji_min: 2000000,
+        gaji_max: 3000000,
         tanggal_berakhir: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: true
+        is_active: true,
+        contact_email: 'hr@edunusa.id'
+      },
+      {
+        perusahaan_id: companies[5].id,
+        judul: 'Teknisi Otomotif',
+        deskripsi: 'Dicari teknisi otomotif untuk bengkel resmi Astra.',
+        jenis: 'FULLTIME',
+        lokasi: 'Jakarta Utara',
+        gaji_min: 4000000,
+        gaji_max: 5500000,
+        tanggal_berakhir: new Date(Date.now() + 50 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        is_active: true,
+        contact_email: 'recruitment@astra.co.id'
+      },
+      {
+        perusahaan_id: companies[6].id,
+        judul: 'Software Engineer',
+        deskripsi: 'Bergabung dengan tim engineering Gojek. Minimal pengalaman 1 tahun.',
+        jenis: 'FULLTIME',
+        lokasi: 'Jakarta Selatan',
+        gaji_min: 8000000,
+        gaji_max: 15000000,
+        tanggal_berakhir: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        is_active: true,
+        apply_url: 'https://gojek.com/career/software-engineer',
+        contact_email: 'career@gojek.com'
+      },
+      {
+        perusahaan_id: companies[6].id,
+        judul: 'Data Analyst Intern',
+        deskripsi: 'Magang untuk data analyst pemula di Gojek.',
+        jenis: 'INTERNSHIP',
+        lokasi: 'Jakarta Selatan',
+        gaji_min: 3000000,
+        gaji_max: 4000000,
+        tanggal_berakhir: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        is_active: true,
+        apply_url: 'https://gojek.com/career/data-analyst-intern',
+        contact_email: 'career@gojek.com'
+      },
+      {
+        perusahaan_id: companies[7].id,
+        judul: 'Product Manager',
+        deskripsi: 'Product Manager untuk e-commerce terbesar. Memahami agile methodology.',
+        jenis: 'FULLTIME',
+        lokasi: 'Jakarta Selatan',
+        gaji_min: 7000000,
+        gaji_max: 12000000,
+        tanggal_berakhir: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        is_active: true,
+        apply_url: 'https://tokopedia.com/career/product-manager',
+        contact_email: 'recruit@tokopedia.com'
       }
     ];
 
-    const { data: lowongan, error: lowonganError } = await supabase
-      .from('lowongan')
-      .insert(lowonganData)
-      .select();
-
-    if (lowonganError) throw lowonganError;
-    log.success(`${lowongan?.length || 0} lowongan berhasil ditambahkan`);
+    const { error: jobError } = await supabase.from('lowongan').insert(lowonganData);
+    if (jobError) {
+      console.error('Error inserting jobs:', jobError);
+      throw jobError;
+    }
+    console.log(`✅ ${lowonganData.length} Lowongan seeded!`);
 
     // ============================================
-    // 4. SEED LAMARAN
+    // 4. Seed Lamaran (Applications)
     // ============================================
-    log.title('[4/8] Seeding Lamaran');
-    await clearTable('lamaran');
-
-    const { data: pelamar } = await supabase
+    console.log('📝 Seeding Lamaran...');
+    
+    const { data: applicants } = await supabase
       .from('pengguna')
       .select('id')
-      .in('peran', ['siswa', 'alumni']);
-
-    const { data: jobs } = await supabase.from('lowongan').select('id');
-
-    if (pelamar && pelamar.length > 0 && jobs && jobs.length > 0) {
-      const lamaranData = [];
-      const statusList = ['DIPROSES', 'DITINJAU', 'DITERIMA', 'DITOLAK'];
-
-      for (let i = 0; i < pelamar.length; i++) {
-        const jumlahLamaran = Math.floor(Math.random() * 2) + 1;
-
-        for (let j = 0; j < jumlahLamaran && j < jobs.length; j++) {
-          lamaranData.push({
-            pengguna_id: pelamar[i].id,
-            lowongan_id: jobs[(i + j) % jobs.length].id,
-            status: statusList[Math.floor(Math.random() * statusList.length)],
-            resume_url: `https://storage.bkk.com/resume/${pelamar[i].id}.pdf`,
+      .in('peran', ['SISWA', 'ALUMNI']);
+    
+    const { data: jobs } = await supabase
+      .from('lowongan')
+      .select('id');
+    
+    if (applicants && applicants.length > 0 && jobs && jobs.length > 0) {
+      const applications = [];
+      const statuses = ['PENDING', 'DITINJAU', 'DITERIMA', 'DITOLAK'];
+      
+      for (let i = 0; i < applicants.length; i++) {
+        const applicant = applicants[i];
+        const numApplications = Math.floor(Math.random() * 2) + 2;
+        
+        for (let j = 0; j < numApplications && j < jobs.length; j++) {
+          const jobIndex = (i + j) % jobs.length;
+          applications.push({
+            pengguna_id: applicant.id,
+            lowongan_id: jobs[jobIndex].id,
+            status: statuses[Math.floor(Math.random() * statuses.length)],
+            resume_url: `https://storage.bkk.com/resume/${applicant.id}.pdf`,
             catatan: 'Saya sangat tertarik dengan posisi ini karena sesuai dengan latar belakang pendidikan saya.'
           });
         }
       }
-
-      // Hapus duplikasi
-      const uniqueLamaran = lamaranData.filter((item, index, self) =>
-        index === self.findIndex((t) =>
-          t.pengguna_id === item.pengguna_id && t.lowongan_id === item.lowongan_id
+      
+      const uniqueApps = applications.filter((app, index, self) =>
+        index === self.findIndex((a) => 
+          a.pengguna_id === app.pengguna_id && a.lowongan_id === app.lowongan_id
         )
       );
-
-      if (uniqueLamaran.length > 0) {
-        const { error: lamaranError } = await supabase
-          .from('lamaran')
-          .insert(uniqueLamaran);
-
-        if (lamaranError) throw lamaranError;
-        log.success(`${uniqueLamaran.length} lamaran berhasil ditambahkan`);
+      
+      if (uniqueApps.length > 0) {
+        const { error: applicationError } = await supabase.from('lamaran').insert(uniqueApps);
+        if (applicationError) {
+          console.log(`⚠️ Could not seed lamaran: ${applicationError.message}`);
+        } else {
+          console.log(`✅ ${uniqueApps.length} Lamaran seeded!`);
+        }
       }
     }
 
     // ============================================
-    // 5. SEED BOOKMARK
+    // 5. Seed Bookmark
     // ============================================
-    log.title('[5/8] Seeding Bookmark');
-    await clearTable('bookmark');
-
-    if (pelamar && pelamar.length > 0 && jobs && jobs.length > 0) {
-      const bookmarkData = [];
-
-      for (let i = 0; i < Math.min(15, pelamar.length); i++) {
-        bookmarkData.push({
-          pengguna_id: pelamar[i % pelamar.length].id,
-          lowongan_id: jobs[(i + 5) % jobs.length].id
+    console.log('🔖 Seeding Bookmark...');
+    
+    if (applicants && applicants.length > 0 && jobs && jobs.length > 0) {
+      const bookmarks = [];
+      
+      for (let i = 0; i < Math.min(15, applicants.length); i++) {
+        const applicant = applicants[i % applicants.length];
+        const job = jobs[(i + 5) % jobs.length];
+        
+        bookmarks.push({
+          pengguna_id: applicant.id,
+          lowongan_id: job.id
         });
       }
-
-      // Hapus duplikasi
-      const uniqueBookmark = bookmarkData.filter((item, index, self) =>
-        index === self.findIndex((t) =>
-          t.pengguna_id === item.pengguna_id && t.lowongan_id === item.lowongan_id
-        )
-      );
-
-      if (uniqueBookmark.length > 0) {
-        const { error: bookmarkError } = await supabase
-          .from('bookmark')
-          .insert(uniqueBookmark);
-
-        if (bookmarkError) throw bookmarkError;
-        log.success(`${uniqueBookmark.length} bookmark berhasil ditambahkan`);
+      
+      if (bookmarks.length > 0) {
+        const { error: bookmarkError } = await supabase.from('bookmark').insert(bookmarks);
+        if (bookmarkError) {
+          console.log(`⚠️ Could not seed bookmark: ${bookmarkError.message}`);
+        } else {
+          console.log(`✅ ${bookmarks.length} Bookmark seeded!`);
+        }
       }
     }
 
     // ============================================
-    // 6. SEED RIWAYAT STATUS (DIPERBAIKI)
+    // 6. Seed Riwayat Status (for alumni)
     // ============================================
-    log.title('[6/8] Seeding Riwayat Status');
-    await clearTable('riwayat_status');
-
+    console.log('📊 Seeding Riwayat Status...');
+    
     const { data: alumni } = await supabase
       .from('pengguna')
-      .select('id, status_saat_ini, angkatan, jurusan')
-      .eq('peran', 'alumni');
-
+      .select('id, nama_lengkap, status_saat_ini')
+      .eq('peran', 'ALUMNI');
+    
     if (alumni && alumni.length > 0) {
       const riwayatData = [];
-      const now = new Date();
-      const tahunIni = now.getFullYear();
-
+      
       for (const alumnus of alumni) {
-        // Tanggal lulus: 15 Juni tahun lulus
-        const tanggalLulus = new Date(alumnus.angkatan, 5, 15).toISOString().split('T')[0];
-
-        // Status lulus (dari SEKOLAH ke MENGANGGUR)
-        riwayatData.push({
-          pengguna_id: alumnus.id,
-          status_lama: 'SEKOLAH',
-          status_baru: 'MENGANGGUR',
-          keterangan: `Lulus dari SMK jurusan ${alumnus.jurusan} angkatan ${alumnus.angkatan}`,
-          tanggal_mulai: tanggalLulus,
-          tanggal_selesai: null // Tidak ada tanggal selesai untuk status ini
-        });
-
-        // Status terbaru (jika ada perubahan)
         if (alumnus.status_saat_ini === 'BEKERJA') {
-          const tanggalKerja = new Date(alumnus.angkatan + 1, 0, 15).toISOString().split('T')[0]; // 15 Januari tahun berikutnya
-
           riwayatData.push({
             pengguna_id: alumnus.id,
-            status_lama: 'MENGANGGUR',
             status_baru: 'BEKERJA',
-            keterangan: 'Berhasil mendapatkan pekerjaan setelah lulus',
-            nama_perusahaan: perusahaan[Math.floor(Math.random() * perusahaan.length)].nama,
-            posisi: ['Web Developer', 'Software Engineer', 'IT Support', 'Network Engineer'][Math.floor(Math.random() * 4)],
-            tanggal_mulai_kerja: tanggalKerja,
-            tanggal_mulai: tanggalKerja,
-            tanggal_selesai: null // Status aktif, tidak ada tanggal selesai
+            keterangan: 'Mulai bekerja setelah lulus',
+            nama_perusahaan: ['PT Teknologi Nusantara', 'Gojek Indonesia', 'Tokopedia'][Math.floor(Math.random() * 3)],
+            posisi: ['Web Developer', 'Software Engineer', 'IT Support'][Math.floor(Math.random() * 3)],
+            tanggal_mulai: new Date(Date.now() - Math.random() * 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
           });
         } else if (alumnus.status_saat_ini === 'KULIAH') {
-          const tanggalKuliah = new Date(alumnus.angkatan + 1, 8, 1).toISOString().split('T')[0]; // 1 September tahun berikutnya
-
           riwayatData.push({
             pengguna_id: alumnus.id,
-            status_lama: 'MENGANGGUR',
             status_baru: 'KULIAH',
             keterangan: 'Melanjutkan pendidikan ke jenjang S1',
-            nama_universitas: ['Universitas Gadjah Mada', 'Institut Teknologi Bandung', 'Universitas Indonesia'][Math.floor(Math.random() * 3)],
+            nama_universitas: ['UGM', 'ITB', 'UI'][Math.floor(Math.random() * 3)],
             jurusan_kuliah: 'Teknik Informatika',
-            semester: Math.floor(Math.random() * 4) + 1,
-            tanggal_mulai: tanggalKuliah,
-            tanggal_selesai: null // Status aktif
+            tanggal_mulai: new Date(Date.now() - Math.random() * 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+          });
+        } else if (alumnus.status_saat_ini === 'BELUM_BEKERJA') {
+          riwayatData.push({
+            pengguna_id: alumnus.id,
+            status_baru: 'BELUM_BEKERJA',
+            keterangan: 'Sedang aktif mencari pekerjaan',
+            tanggal_mulai: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
           });
         }
-        // Untuk alumni MENGANGGUR, hanya ada status lulus, tidak perlu status tambahan
       }
-
+      
       if (riwayatData.length > 0) {
-        // Insert satu per satu untuk menghindari error
-        let successCount = 0;
-        for (const data of riwayatData) {
-          const { error: riwayatError } = await supabase
-            .from('riwayat_status')
-            .insert(data);
-
-          if (riwayatError) {
-            log.warn(`Gagal insert riwayat status untuk user ${data.pengguna_id}: ${riwayatError.message}`);
-          } else {
-            successCount++;
-          }
-          await sleep(20);
+        const { error: riwayatError } = await supabase.from('riwayat_status').insert(riwayatData);
+        if (riwayatError) {
+          console.log(`⚠️ Could not seed riwayat_status: ${riwayatError.message}`);
+        } else {
+          console.log(`✅ ${riwayatData.length} Riwayat Status seeded!`);
         }
-        log.success(`${successCount} riwayat status berhasil ditambahkan`);
       }
     }
-    // ============================================
-    // 7. SEED PENCARIAN KERJA
-    // ============================================
-    log.title('[7/8] Seeding Pencarian Kerja');
-    await clearTable('pencarian_kerja');
 
-    const { data: alumniMenganggur } = await supabase
-      .from('pengguna')
-      .select('id')
-      .eq('peran', 'alumni')
-      .eq('status_saat_ini', 'MENGANGGUR');
+    // ============================================
+    // 7. Seed Pencarian Kerja (Job Search)
+    // ============================================
+    console.log('🔎 Seeding Pencarian Kerja...');
 
-    if (alumniMenganggur && alumniMenganggur.length > 0) {
-      const pencarianData = alumniMenganggur.map((alumni) => ({
-        pengguna_id: alumni.id,
-        status_pencarian: 'AKTIF',
-        posisi_dicari: ['Web Developer', 'IT Support', 'Network Engineer', 'Graphic Designer', 'Administrasi'],
-        lokasi_dicari: ['Jakarta', 'Bandung', 'Surabaya', 'Yogyakarta'],
-        gaji_harapan_min: 3500000,
-        gaji_harapan_max: 6000000,
-        tipe_pekerjaan_dicari: ['FULLTIME', 'MAGANG'],
-        metode_pencarian: ['BKK', 'Website Perusahaan', 'Job Fair', 'Media Sosial'],
-        kesulitan: ['Kurang pengalaman', 'Persaingan tinggi', 'Gaji tidak sesuai'][Math.floor(Math.random() * 3)],
-        terdaftar_di_bkk: true,
-        pernah_direkomendasikan: false
-      }));
+    if (alumni && alumni.length > 0) {
+      const pencarianData = alumni
+        .filter((a) => a.status_saat_ini === 'BELUM_BEKERJA')
+        .map((a) => ({
+          pengguna_id: a.id,
+          status_pencarian: 'AKTIF',
+          posisi_dicari: ['Web Developer', 'IT Support', 'Admin', 'Teknisi', 'Graphic Designer'].slice(
+            0,
+            Math.floor(Math.random() * 2) + 2
+          ),
+          lokasi_dicari: ['Jakarta', 'Bandung', 'Surabaya', 'Yogyakarta'].slice(0, Math.floor(Math.random() * 2) + 2),
+          gaji_harapan_min: 3500000,
+          gaji_harapan_max: 6500000,
+          tipe_pekerjaan_dicari: ['FULLTIME'],
+          metode_pencarian: ['BKK', 'Website Perusahaan', 'Media Sosial'],
+          kesulitan_ditemui: ['Kurang pengalaman', 'Persaingan tinggi', 'Belum ada panggilan'].sort(
+            () => 0.5 - Math.random()
+          )[0],
+          terdaftar_di_bkk: true,
+          pernah_direkomendasikan: false
+        }));
 
       if (pencarianData.length > 0) {
-        const { error: pencarianError } = await supabase
-          .from('pencarian_kerja')
-          .insert(pencarianData);
-
+        const { error: pencarianError } = await supabase.from('pencarian_kerja').insert(pencarianData);
         if (pencarianError) {
-          log.warn(`Gagal insert pencarian kerja: ${pencarianError.message}`);
+          console.log(`⚠️ Could not seed pencarian_kerja: ${pencarianError.message}`);
         } else {
-          log.success(`${pencarianData.length} pencarian kerja berhasil ditambahkan`);
+          console.log(`✅ ${pencarianData.length} Pencarian Kerja seeded!`);
         }
+      } else {
+        console.log('ℹ️ No alumni with BELUM_BEKERJA status found for pencarian_kerja seed.');
       }
     }
 
     // ============================================
-    // 8. SEED CHECKIN STATUS
+    // 8. Seed Status Check-ins
     // ============================================
-    log.title('[8/8] Seeding Checkin Status');
-    await clearTable('checkin_status');
+    console.log('📍 Seeding Status Check-ins...');
 
-    const { data: allAlumni } = await supabase
-      .from('pengguna')
-      .select('id, status_saat_ini')
-      .eq('peran', 'alumni');
+    const adminUser = insertedUsers.find((u: any) => u.peran === 'ADMIN');
 
-    if (allAlumni && allAlumni.length > 0) {
-      const checkinData = [];
-
-      for (const alumnus of allAlumni) {
+    if (alumni && alumni.length > 0) {
+      const checkinsData = alumni.flatMap((a) => {
         const jumlahCheckin = Math.floor(Math.random() * 2) + 1;
+        return Array.from({ length: jumlahCheckin }).map(() => ({
+          pengguna_id: a.id,
+          status_checkin: a.status_saat_ini,
+          catatan: ['Update status berkala', 'Follow-up tracer study', 'Konfirmasi aktivitas'].sort(
+            () => 0.5 - Math.random()
+          )[0],
+          lokasi: ['Jakarta', 'Bandung', 'Surabaya', 'Yogyakarta'].sort(() => 0.5 - Math.random())[0],
+          updated_by: adminUser?.id || null,
+          ip_address: '127.0.0.1',
+          user_agent: 'seed-script'
+        }));
+      });
 
-        for (let i = 0; i < jumlahCheckin; i++) {
-          const date = new Date();
-          date.setMonth(date.getMonth() - i);
-
-          checkinData.push({
-            pengguna_id: alumnus.id,
-            status_checkin: alumnus.status_saat_ini,
-            catatan: ['Update status berkala', 'Follow-up tracer study', 'Konfirmasi aktivitas'][Math.floor(Math.random() * 3)],
-            lokasi: ['Jakarta', 'Bandung', 'Surabaya', 'Yogyakarta'][Math.floor(Math.random() * 4)],
-            dibuat_pada: date.toISOString()
-          });
-        }
-      }
-
-      if (checkinData.length > 0) {
-        const { error: checkinError } = await supabase
-          .from('checkin_status')
-          .insert(checkinData);
-
-        if (checkinError) {
-          log.warn(`Gagal insert checkin status: ${checkinError.message}`);
+      if (checkinsData.length > 0) {
+        const { error: checkinsError } = await supabase.from('status_checkins').insert(checkinsData);
+        if (checkinsError) {
+          console.log(`⚠️ Could not seed status_checkins: ${checkinsError.message}`);
         } else {
-          log.success(`${checkinData.length} checkin status berhasil ditambahkan`);
+          console.log(`✅ ${checkinsData.length} Status Check-ins seeded!`);
         }
       }
     }
 
     // ============================================
-    // SUMMARY
+    // Summary
     // ============================================
     console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('✨ SEEDING DATABASE SELESAI! ✨');
+    console.log('✨ SEEDING COMPLETED SUCCESSFULLY! ✨');
     console.log('═══════════════════════════════════════════════════════════');
-    console.log('\n📊 Ringkasan Data:');
-    console.log(`  • Perusahaan: ${perusahaan?.length}`);
-    console.log(`  • Pengguna: ${insertedUsers.length}`);
-    console.log(`  • Lowongan: ${lowongan?.length}`);
-
-    console.log('\n🔑 Kredensial Login:');
-    console.log('  ┌─────────────────────────────────────────────────────┐');
-    console.log('  │ ADMIN                                               │');
-    console.log('  │   NISN: 1111111111                                  │');
-    console.log('  │   Password: admin123                                │');
-    console.log('  ├─────────────────────────────────────────────────────┤');
-    console.log('  │ SISWA (Password: siswa123)                          │');
-    console.log('  │   1234567890 - Ahmad Fauzi (RPL)                   │');
-    console.log('  │   1234567891 - Siti Aisyah (TKJ)                   │');
-    console.log('  │   1234567892 - Budi Santoso (MM)                   │');
-    console.log('  │   1234567893 - Diana Kartika (RPL)                 │');
-    console.log('  ├─────────────────────────────────────────────────────┤');
-    console.log('  │ ALUMNI (Password: alumni123)                        │');
-    console.log('  │   BEKERJA: 2022123456 (Rini), 2022123457 (Joko)    │');
-    console.log('  │   KULIAH: 2023123456 (Agus), 2023123457 (Nina)     │');
-    console.log('  │   MENGANGGUR: 2024123456 (Toni), 2024123457 (Lina) │');
-    console.log('  └─────────────────────────────────────────────────────┘');
-
-    console.log('\n📊 Query untuk melihat data:');
-    console.log('  • SELECT * FROM statistik_alumni;');
-    console.log('  • SELECT * FROM tracer_study;');
-    console.log('  • SELECT * FROM lowongan_aktif;');
-    console.log('  • SELECT * FROM laporan_pengangguran;');
-
-    console.log('\n🔐 Fungsi Autentikasi:');
-    console.log('  • SELECT * FROM login(\'nisn\', \'password\');');
-    console.log('  • SELECT set_password(\'nisn\', \'password_baru\');');
-
-    console.log('\n═══════════════════════════════════════════════════════════\n');
+    console.log('📊 Summary:');
+    console.log(`  - Perusahaan: ${companies?.length || 0}`);
+    console.log(`  - Pengguna: ${insertedUsers.length}`);
+    console.log(`  - Lowongan: ${lowonganData.length}`);
+    console.log('\n🔑 Login Credentials (NISN-based):');
+    console.log('  ┌─────────────────────────────────────────────────┐');
+    console.log('  │ ADMIN:                                          │');
+    console.log('  │   NISN: 1111111111                              │');
+    console.log('  │   Password: admin123                            │');
+    console.log('  ├─────────────────────────────────────────────────┤');
+    console.log('  │ STUDENTS (Password: siswa123):                  │');
+    console.log('  │   1234567890 - Ahmad Fauzi (RPL)               │');
+    console.log('  │   1234567891 - Siti Aisyah (TKJ)               │');
+    console.log('  │   1234567892 - Budi Santoso (MM)               │');
+    console.log('  │   1234567893 - Diana Kartika (RPL)             │');
+    console.log('  ├─────────────────────────────────────────────────┤');
+    console.log('  │ ALUMNI (Password: alumni123):                   │');
+    console.log('  │   Working: 2022123456 (Rini), 2022123457 (Joko)│');
+    console.log('  │   College: 2023123456 (Agus), 2023123457 (Nina)│');
+    console.log('  │   Unemployed: 2024123456 (Toni), 2024123457 (Lina)│');
+    console.log('  └─────────────────────────────────────────────────┘');
+    console.log('═══════════════════════════════════════════════════════════');
 
   } catch (error) {
-    console.error('\n❌ SEEDING GAGAL!');
-    console.error('Detail error:', error);
-    process.exit(1);
+    console.error('❌ Error during seeding:', error);
   }
 }
 
-// Jalankan seed
+// Run seed function
 seed();

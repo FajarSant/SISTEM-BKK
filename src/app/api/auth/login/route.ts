@@ -1,59 +1,85 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabaseAdmin';
-import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/session';
-import { loginSchema } from '@/utils/validator';
-import { handleError, AppError } from '@/utils/error-handler';
+// src/app/api/auth/login/route.ts
+import { NextRequest, NextResponse } from 'next/server'
+import { supabase } from '@/lib/supabase/client'
+import jwt from 'jsonwebtoken'
+import { cookies } from 'next/headers'
 
-export const runtime = 'nodejs';
+const JWT_SECRET = process.env.JWT_SECRET!
 
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
-
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
-    const body = await req.json();
-    const { nisn, password } = loginSchema.parse(body);
+    const { nisn, password } = await request.json()
 
-    const supabase = createAdminClient();
+    // Validasi input
+    if (!nisn || !password) {
+      return NextResponse.json(
+        { success: false, message: 'NISN dan password wajib diisi' },
+        { status: 400 }
+      )
+    }
 
-    const { data: isValid, error: verifyError } = await supabase.rpc('verify_password', {
+    console.log('Login attempt for NISN:', nisn)
+
+    // Panggil fungsi login dari database
+    const { data, error } = await supabase.rpc('login', {
       p_nisn: nisn,
-      p_password: password,
-    });
+      p_password: password
+    })
 
-    if (verifyError) throw verifyError;
-    if (!isValid) throw new AppError('NISN atau password salah', 401);
+    console.log('Supabase response:', { data, error })
 
-    const { data: pengguna, error: penggunaError } = await supabase
-      .from('pengguna')
-      .select('id, nama_lengkap, peran, nisn')
-      .eq('nisn', nisn)
-      .single();
+    if (error || !data || data.length === 0) {
+      return NextResponse.json(
+        { success: false, message: 'NISN atau password salah' },
+        { status: 401 }
+      )
+    }
 
-    if (penggunaError) throw penggunaError;
-    if (!pengguna) throw new AppError('NISN atau password salah', 401);
+    const userData = data[0]
+    
+    // Generate JWT token
+    const token = jwt.sign(
+      { 
+        userId: userData.user_id, 
+        nisn: nisn, 
+        peran: userData.peran,
+        email: userData.email
+      },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    )
 
-    const token = createSessionToken(
-      { pengguna_id: pengguna.id, peran: pengguna.peran },
-      { maxAgeSeconds: SESSION_MAX_AGE_SECONDS }
-    );
-
-    const res = NextResponse.json({
-      success: true,
-      message: 'Login berhasil',
-      data: { pengguna },
-    });
-
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
+    // Set cookie
+    const cookieStore = await cookies()
+    cookieStore.set('token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: SESSION_MAX_AGE_SECONDS,
-    });
+      sameSite: 'strict',
+      maxAge: 60 * 60 * 24 * 7 // 7 days
+    })
 
-    return res;
+    // Return user data tanpa password
+    const user = {
+      id: userData.user_id,
+      nama: userData.nama,
+      peran: userData.peran,
+      email: userData.email,
+      angkatan: userData.angkatan,
+      jurusan: userData.jurusan,
+      status_saat_ini: userData.status
+    }
+
+    return NextResponse.json({
+      success: true,
+      user,
+      token
+    })
+
   } catch (error) {
-    return handleError(error);
+    console.error('Login error:', error)
+    return NextResponse.json(
+      { success: false, message: 'Terjadi kesalahan pada server: ' + (error instanceof Error ? error.message : 'Unknown error') },
+      { status: 500 }
+    )
   }
 }
-
