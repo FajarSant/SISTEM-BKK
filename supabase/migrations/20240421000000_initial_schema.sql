@@ -11,7 +11,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- JENIS DATA (ENUM)
 -- ============================================
 
-CREATE TYPE peran_pengguna AS ENUM ('admin', 'siswa', 'alumni');
+CREATE TYPE peran_pengguna AS ENUM ('ADMIN', 'SISWA', 'ALUMNI');
 CREATE TYPE tipe_pekerjaan AS ENUM ('FULLTIME', 'PARTTIME', 'MAGANG', 'FREELANCE', 'KONTRAK');
 CREATE TYPE status_pekerjaan AS ENUM ('SEKOLAH', 'KULIAH', 'BEKERJA', 'MENGANGGUR', 'MAGANG');
 CREATE TYPE status_lamaran AS ENUM ('DIPROSES', 'DITINJAU', 'DITERIMA', 'DITOLAK');
@@ -22,12 +22,12 @@ CREATE TYPE status_lamaran AS ENUM ('DIPROSES', 'DITINJAU', 'DITERIMA', 'DITOLAK
 
 -- 1. Tabel Pengguna
 CREATE TABLE pengguna (
-    id SERIAL PRIMARY KEY,
-    nisn VARCHAR(20) UNIQUE NOT NULL,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),    nisn VARCHAR(20) UNIQUE NOT NULL,
     nama VARCHAR(100) NOT NULL,
     email VARCHAR(100) UNIQUE NOT NULL,
+    bio TEXT,
     kata_sandi VARCHAR(255) NOT NULL,
-    peran peran_pengguna NOT NULL DEFAULT 'siswa',
+    peran peran_pengguna NOT NULL DEFAULT 'SISWA',
     telepon VARCHAR(15),
     alamat TEXT,
     tanggal_lahir DATE,
@@ -42,7 +42,7 @@ CREATE TABLE pengguna (
 
 -- 2. Tabel Perusahaan
 CREATE TABLE perusahaan (
-    id SERIAL PRIMARY KEY,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     nama VARCHAR(100) NOT NULL,
     logo TEXT,
     alamat TEXT NOT NULL,
@@ -56,10 +56,11 @@ CREATE TABLE perusahaan (
 
 -- 3. Tabel Lowongan Pekerjaan
 CREATE TABLE lowongan (
-    id SERIAL PRIMARY KEY,
-    perusahaan_id INTEGER NOT NULL REFERENCES perusahaan(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    perusahaan_id UUID NOT NULL REFERENCES perusahaan(id) ON DELETE CASCADE,
     judul VARCHAR(100) NOT NULL,
     deskripsi TEXT NOT NULL,
+    apply_url VARCHAR(255),
     persyaratan TEXT,
     lokasi VARCHAR(100),
     gaji_minimal BIGINT,
@@ -73,9 +74,9 @@ CREATE TABLE lowongan (
 
 -- 4. Tabel Lamaran Pekerjaan
 CREATE TABLE lamaran (
-    id SERIAL PRIMARY KEY,
-    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
-    lowongan_id INTEGER NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    lowongan_id UUID NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
     status status_lamaran DEFAULT 'DIPROSES',
     resume_url TEXT,
     catatan TEXT,
@@ -86,9 +87,9 @@ CREATE TABLE lamaran (
 
 -- 5. Tabel Lowongan Tersimpan (Bookmark)
 CREATE TABLE bookmark (
-    id SERIAL PRIMARY KEY,
-    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
-    lowongan_id INTEGER NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    lowongan_id UUID NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
     dibuat_pada TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(pengguna_id, lowongan_id)
 );
@@ -99,8 +100,8 @@ CREATE TABLE bookmark (
 
 -- 6. Tabel Riwayat Status (untuk tracer study)
 CREATE TABLE riwayat_status (
-    id SERIAL PRIMARY KEY,
-    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     status_lama status_pekerjaan,
     status_baru status_pekerjaan NOT NULL,
     keterangan TEXT,
@@ -123,10 +124,10 @@ CREATE TABLE riwayat_status (
     CONSTRAINT tgl_valid CHECK (tanggal_selesai IS NULL OR tanggal_selesai >= tanggal_mulai)
 );
 
--- 7. Tabel Pencarian Kerja (khusus alumni menganggur)
+-- 7. Tabel Pencarian Kerja (khusus ALUMNI menganggur)
 CREATE TABLE pencarian_kerja (
-    id SERIAL PRIMARY KEY,
-    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     status_pencarian VARCHAR(20) DEFAULT 'AKTIF',
     posisi_dicari TEXT[],
     lokasi_dicari TEXT[],
@@ -142,10 +143,10 @@ CREATE TABLE pencarian_kerja (
     UNIQUE(pengguna_id)
 );
 
--- 8. Tabel Check-in Status (update berkala dari alumni)
+-- 8. Tabel Check-in Status (update berkala dari ALUMNI)
 CREATE TABLE checkin_status (
-    id SERIAL PRIMARY KEY,
-    pengguna_id INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     status_checkin status_pekerjaan NOT NULL,
     catatan TEXT,
     lokasi TEXT,
@@ -256,7 +257,7 @@ $$;
 -- Fungsi untuk verifikasi login
 CREATE OR REPLACE FUNCTION login(p_nisn TEXT, p_password TEXT)
 RETURNS TABLE(
-    user_id INTEGER,
+    user_id UUID,
     nama VARCHAR,
     peran peran_pengguna,
     email VARCHAR,
@@ -278,7 +279,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- VIEW (LAPORAN & STATISTIK)
 -- ============================================
 
--- 1. Ringkasan status alumni berdasarkan angkatan
+-- 1. Ringkasan status ALUMNI berdasarkan angkatan
 CREATE OR REPLACE VIEW statistik_alumni AS
 SELECT 
     angkatan,
@@ -288,7 +289,7 @@ SELECT
     COUNT(*) FILTER (WHERE status_saat_ini = 'MENGANGGUR') AS menganggur,
     ROUND(COUNT(*) FILTER (WHERE status_saat_ini = 'BEKERJA') * 100.0 / NULLIF(COUNT(*), 0), 2) AS persentase_bekerja
 FROM pengguna
-WHERE peran = 'alumni'
+WHERE peran = 'ALUMNI'
 GROUP BY angkatan
 ORDER BY angkatan DESC;
 
@@ -311,10 +312,10 @@ SELECT
     EXTRACT(YEAR FROM AGE(CURRENT_DATE, p.dibuat_pada)) AS tahun_setelah_lulus
 FROM pengguna p
 LEFT JOIN riwayat_status rs ON p.id = rs.pengguna_id AND rs.tanggal_selesai IS NULL
-WHERE p.peran = 'alumni'
+WHERE p.peran = 'ALUMNI'
 ORDER BY p.angkatan DESC, p.nama;
 
--- 3. Laporan alumni yang belum bekerja (menganggur)
+-- 3. Laporan ALUMNI yang belum bekerja (menganggur)
 CREATE OR REPLACE VIEW laporan_pengangguran AS
 SELECT 
     p.angkatan,
@@ -325,7 +326,7 @@ SELECT
     pc.kesulitan
 FROM pengguna p
 LEFT JOIN pencarian_kerja pc ON p.id = pc.pengguna_id
-WHERE p.peran = 'alumni' AND p.status_saat_ini = 'MENGANGGUR'
+WHERE p.peran = 'ALUMNI' AND p.status_saat_ini = 'MENGANGGUR'
 GROUP BY p.angkatan, p.jurusan, pc.posisi_dicari, pc.kesulitan
 ORDER BY p.angkatan DESC, jumlah DESC;
 

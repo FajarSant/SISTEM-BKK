@@ -1,110 +1,120 @@
+// src/components/lowongan/ApplyButton.tsx
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
-import {
-  Send,
-  AlertCircle,
-  CheckCircle2,
-  Loader2
-} from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger
-} from "@/components/ui/alert-dialog";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import Swal from "sweetalert2";
 
 interface ApplyButtonProps {
-  lowonganId: string;
-  judulLowongan: string;
+  jobId: number;
+  isActive: boolean;
 }
 
-export function ApplyButton({ lowonganId, judulLowongan }: ApplyButtonProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export function ApplyButton({ jobId, isActive }: ApplyButtonProps) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [user, setUser] = useState<any>(null);
   const router = useRouter();
 
-  const handleApply = async () => {
+  useEffect(() => {
+    // Check user from localStorage
     try {
-      setIsSubmitting(true);
-      const res = await fetch('/api/lamaran', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lowongan_id: lowonganId }),
-      });
-
-      const json = await res.json();
-
-      if (res.status === 401) {
-        toast.error("Silakan login terlebih dahulu");
-        router.push('/login');
-        return;
-      }
-
-      if (json.success) {
-        toast.success("Lamaran berhasil dikirim!");
-        router.refresh();
-      } else {
-        toast.error(json.message || "Gagal mengirim lamaran");
+      const stored = localStorage.getItem("auth-storage");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setUser(parsed.state?.user);
       }
     } catch (error) {
-      toast.error("Terjadi kesalahan sistem");
+      console.error("Failed to get user:", error);
+    }
+  }, []);
+
+  const handleApply = async () => {
+    if (!user) {
+      const result = await Swal.fire({
+        title: "Perlu Login",
+        text: "Anda harus login terlebih dahulu untuk melamar pekerjaan",
+        icon: "info",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Login Sekarang",
+        cancelButtonText: "Batal",
+      });
+
+      if (result.isConfirmed) {
+        router.push("/login");
+      }
+      return;
+    }
+
+    if (!isActive) {
+      await Swal.fire({
+        title: "Lowongan Ditutup",
+        text: "Lowongan ini sudah tidak aktif atau melewati batas pendaftaran",
+        icon: "error",
+        confirmButtonColor: "#3085d6",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/lamaran", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lowongan_id: jobId }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await Swal.fire({
+          title: "Berhasil!",
+          text: "Lamaran Anda telah dikirim. Silakan pantau statusnya di dashboard.",
+          icon: "success",
+          confirmButtonColor: "#3085d6",
+        });
+        router.push("/dashboard/lamaran");
+      } else {
+        await Swal.fire({
+          title: "Gagal!",
+          text: data.message || "Gagal mengirim lamaran. Silakan coba lagi.",
+          icon: "error",
+          confirmButtonColor: "#3085d6",
+        });
+      }
+    } catch (error) {
+      await Swal.fire({
+        title: "Error!",
+        text: "Terjadi kesalahan pada server. Silakan coba lagi nanti.",
+        icon: "error",
+        confirmButtonColor: "#3085d6",
+      });
     } finally {
-      setIsSubmitting(false);
+      setIsLoading(false);
     }
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button className="w-full h-14 rounded-2xl font-black text-xs uppercase tracking-[0.15em] shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all group">
-          <Send className="w-4 h-4 mr-2 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+    <Button
+      onClick={handleApply}
+      disabled={isLoading || !isActive}
+      className="w-full rounded-xl font-semibold text-base h-12 gap-2"
+    >
+      {isLoading ? (
+        <>
+          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+          Memproses...
+        </>
+      ) : (
+        <>
+          <Briefcase className="w-4 h-4" />
           Lamar Sekarang
-        </Button>
-      </AlertDialogTrigger>
-
-      <AlertDialogContent className="rounded-[2rem] border-none p-8 max-w-[400px]">
-        <AlertDialogHeader className="space-y-4">
-          <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-2">
-            <AlertCircle className="w-8 h-8 text-primary" />
-          </div>
-          <AlertDialogTitle className="text-2xl font-black text-center tracking-tight text-slate-900">
-            Konfirmasi Lamaran
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-center text-slate-500 font-medium leading-relaxed">
-            Apakah Anda yakin ingin melamar posisi <span className="font-bold text-primary">{judulLowongan}</span>?
-            <br />
-            Pastikan profil dan CV Anda sudah diperbarui.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-
-        <AlertDialogFooter className="flex-col sm:flex-col gap-3 mt-6">
-          <AlertDialogAction
-            onClick={handleApply}
-            className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold transition-all"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Mengirim...
-              </>
-            ) : (
-              "Ya, Kirim Lamaran"
-            )}
-          </AlertDialogAction>
-          <AlertDialogCancel className="w-full h-12 rounded-xl border-none bg-slate-50 hover:bg-slate-100 text-slate-500 font-bold transition-all mt-0">
-            Mungkin Nanti
-          </AlertDialogCancel>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </>
+      )}
+    </Button>
   );
 }
