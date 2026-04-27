@@ -1,11 +1,24 @@
-// src/middleware.ts
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-// Rate limiting dengan Map (simple implementation)
 const rateLimit = new Map();
 const RATE_LIMIT_REQUESTS = parseInt(process.env.RATE_LIMIT_REQUESTS || '100');
 const RATE_LIMIT_WINDOW_MS = parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000');
+
+function getClientIp(request: NextRequest): string {
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  const realIp = request.headers.get('x-real-ip');
+  
+  if (forwardedFor) {
+    return forwardedFor.split(',')[0].trim();
+  }
+  
+  if (realIp) {
+    return realIp;
+  }
+  
+  return '127.0.0.1';
+}
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -20,49 +33,69 @@ function isRateLimited(ip: string): boolean {
   
   recentRequests.push(now);
   rateLimit.set(ip, recentRequests);
+  
+  setTimeout(() => {
+    const current = rateLimit.get(ip) || [];
+    const cleaned = current.filter((timestamp: number) => timestamp > Date.now() - RATE_LIMIT_WINDOW_MS);
+    if (cleaned.length === 0) {
+      rateLimit.delete(ip);
+    } else {
+      rateLimit.set(ip, cleaned);
+    }
+  }, RATE_LIMIT_WINDOW_MS);
+  
   return false;
 }
 
-// Security headers
 const securityHeaders = {
   'X-DNS-Prefetch-Control': 'on',
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'X-XSS-Protection': '1; mode=block',
-  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
-  'Content-Security-Policy': `
-    default-src 'self';
-    script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net;
-    style-src 'self' 'unsafe-inline';
-    img-src 'self' data: https:;
-    font-src 'self';
-    connect-src 'self' ${process.env.NEXT_PUBLIC_SUPABASE_URL};
-  `.replace(/\s+/g, ' ').trim(),
+};
+
+const getSecurityHeaders = (isProduction: boolean) => {
+  const headers = { ...securityHeaders };
+  
+  if (isProduction) {
+    Object.assign(headers, {
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+    });
+  }
+  
+  return headers;
 };
 
 export async function middleware(request: NextRequest) {
   const response = NextResponse.next();
-  const ip = request.ip || request.headers.get('x-forwarded-for') || 'unknown';
+  const isProduction = process.env.NODE_ENV === 'production';
   
-  // Apply security headers
-  Object.entries(securityHeaders).forEach(([key, value]) => {
+  const headers = getSecurityHeaders(isProduction);
+  Object.entries(headers).forEach(([key, value]) => {
     response.headers.set(key, value);
   });
   
-  // Rate limiting untuk API routes
   if (request.nextUrl.pathname.startsWith('/api/')) {
+    const ip = getClientIp(request);
     if (isRateLimited(ip)) {
-      return new NextResponse('Too Many Requests', { status: 429 });
+      return new NextResponse(JSON.stringify({ 
+        error: 'Too Many Requests',
+        message: 'Anda terlalu banyak request. Silakan coba lagi nanti.'
+      }), { 
+        status: 429,
+        headers: {
+          'Content-Type': 'application/json',
+          'Retry-After': '60'
+        }
+      });
     }
   }
   
-  // Proteksi route berdasarkan role
   const token = request.cookies.get('token')?.value;
   const { pathname } = request.nextUrl;
   
-  // Public routes yang boleh diakses tanpa login
   const publicRoutes = [
     '/',
     '/login',
@@ -71,25 +104,39 @@ export async function middleware(request: NextRequest) {
     '/perusahaan',
     '/tentang',
     '/api/auth/login',
+    '/api/auth/register',
     '/api/lowongan',
+    '/api/perusahaan',
   ];
   
   const isPublicRoute = publicRoutes.some(route => pathname.startsWith(route));
   
-  // Admin only routes
-  const adminRoutes = ['/dashboard/admin'];
-  const isAdminRoute = adminRoutes.some(route => pathname.startsWith(route));
+  const isStaticAsset = pathname.includes('/_next') || 
+                        pathname.includes('/favicon.ico') ||
+                        pathname.match(/\.(png|jpg|jpeg|gif|svg|webp|ico)$/);
   
-  if (!isPublicRoute && !token) {
+  if (!isPublicRoute && !isStaticAsset && !token) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);
   }
   
-  // Cek role untuk admin routes (bisa ditambahkan verifikasi JWT di sini)
-  if (isAdminRoute) {
-    // Verifikasi token dan role admin
-    // Implementasi sesuai kebutuhan
+  const adminRoutes = ['/admin', '/dashboard/admin'];
+  const isAdminRoute = adminRoutes.some(route => pathname.startsWith(route));
+  
+  if (isAdminRoute && token) {
+    const userRole = request.cookies.get('role')?.value;
+    
+    if (userRole !== 'admin') {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
+  }
+  
+  const authRoutes = ['/login', '/register'];
+  const isAuthRoute = authRoutes.some(route => pathname === route);
+  
+  if (isAuthRoute && token) {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
   }
   
   return response;
@@ -97,6 +144,13 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.png|.*\\.jpg|.*\\.svg).*)',
+    /*
+     * Match all request paths except:
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico (favicon file)
+     * - public folder files (images, fonts, etc.)
+     */
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)',
   ],
 };

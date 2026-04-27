@@ -25,34 +25,37 @@ import { ApplyButton } from "@/components/lowongan/ApplyButton";
 import { BookmarkButton } from "@/components/lowongan/BookmarkButton";
 import { ShareButton } from "@/components/lowongan/ShareButton";
 
-// Types
+// Types sesuai API response
+interface Perusahaan {
+  id: string;
+  nama: string;
+  logo?: string | null;
+  alamat?: string | null;
+  email?: string | null;
+  telepon?: string | null;
+  website?: string | null;
+  deskripsi?: string | null;
+}
+
 interface LowonganDetail {
-  id: number;
+  id: string;
   judul: string;
   deskripsi: string;
-  persyaratan?: string;
-  lokasi: string;
+  persyaratan?: string | null;
+  lokasi: string | null;
   tipe_pekerjaan: string;
-  gaji_minimal?: number;
-  gaji_maksimal?: number;
-  tanggal_berakhir?: string;
+  gaji_minimal?: number | null;
+  gaji_maksimal?: number | null;
+  tanggal_berakhir?: string | null;
   dibuat_pada: string;
+  sisa_hari?: number | null;
+  is_expired?: boolean;
   is_active: boolean;
-  perusahaan?: {
-    id: number;
-    nama: string;
-    logo?: string;
-    alamat: string;
-    email: string;
-    telepon?: string;
-    website?: string;
-    deskripsi?: string;
-  };
-  jumlah_pelamar?: number;
+  perusahaan?: Perusahaan | null;
 }
 
 // Fetch job detail di server
-async function getLowonganDetail(id: string) {
+async function getLowonganDetail(id: string): Promise<LowonganDetail | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
   try {
@@ -74,7 +77,7 @@ async function getLowonganDetail(id: string) {
 }
 
 // Helper functions
-function formatSalary(min?: number, max?: number) {
+function formatSalary(min?: number | null, max?: number | null): string {
   if (!min && !max) return "Rp Negotiable";
   if (min && max) return `Rp ${min.toLocaleString()} - ${max.toLocaleString()}`;
   if (min) return `Rp ${min.toLocaleString()}+`;
@@ -82,7 +85,7 @@ function formatSalary(min?: number, max?: number) {
   return "Rp Negotiable";
 }
 
-function formatDate(dateString: string) {
+function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString("id-ID", {
     year: "numeric",
     month: "long",
@@ -90,18 +93,18 @@ function formatDate(dateString: string) {
   });
 }
 
-function getJobTypeColor(type: string) {
+function getJobTypeColor(type: string): string {
   const colors: Record<string, string> = {
-    FULLTIME: "bg-green-100 text-green-700 border-green-200",
-    PARTTIME: "bg-blue-100 text-blue-700 border-blue-200",
-    MAGANG: "bg-purple-100 text-purple-700 border-purple-200",
-    FREELANCE: "bg-orange-100 text-orange-700 border-orange-200",
-    KONTRAK: "bg-yellow-100 text-yellow-700 border-yellow-200",
+    FULLTIME: "bg-emerald-100 text-emerald-700",
+    PARTTIME: "bg-blue-100 text-blue-700",
+    MAGANG: "bg-purple-100 text-purple-700",
+    FREELANCE: "bg-rose-100 text-rose-700",
+    KONTRAK: "bg-amber-100 text-amber-700",
   };
-  return colors[type] || "bg-gray-100 text-gray-700 border-gray-200";
+  return colors[type] || "bg-gray-100 text-gray-700";
 }
 
-function getJobTypeLabel(type: string) {
+function getJobTypeLabel(type: string): string {
   const labels: Record<string, string> = {
     FULLTIME: "Full Time",
     PARTTIME: "Part Time",
@@ -117,15 +120,14 @@ function DetailSkeleton() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
       <Navbar />
-      <main className="container mx-auto px-6 py-8 max-w-6xl">
+      <main className="container mx-auto px-4 py-8 max-w-6xl">
         <div className="animate-pulse">
           <div className="h-6 w-32 bg-slate-200 rounded mb-6" />
           <div className="grid lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
-              <div className="bg-white rounded-2xl border p-6 md:p-8 space-y-4">
+              <div className="bg-white rounded-2xl p-6 space-y-4">
                 <div className="flex justify-between">
                   <div className="h-6 w-24 bg-slate-200 rounded-full" />
-                  <div className="h-6 w-32 bg-slate-200 rounded-full" />
                 </div>
                 <div className="h-8 w-3/4 bg-slate-200 rounded" />
                 <div className="flex gap-4">
@@ -133,7 +135,7 @@ function DetailSkeleton() {
                   <div className="h-4 w-24 bg-slate-200 rounded" />
                 </div>
               </div>
-              <div className="bg-white rounded-2xl border p-6 md:p-8 space-y-4">
+              <div className="bg-white rounded-2xl p-6 space-y-4">
                 <div className="h-6 w-40 bg-slate-200 rounded" />
                 <div className="space-y-2">
                   <div className="h-4 w-full bg-slate-200 rounded" />
@@ -143,14 +145,14 @@ function DetailSkeleton() {
               </div>
             </div>
             <div className="space-y-6">
-              <div className="bg-white rounded-2xl border p-6 space-y-4">
+              <div className="bg-white rounded-2xl p-6 space-y-4">
                 <div className="h-10 w-full bg-slate-200 rounded-xl" />
                 <div className="flex gap-3">
                   <div className="h-10 w-1/2 bg-slate-200 rounded-xl" />
                   <div className="h-10 w-1/2 bg-slate-200 rounded-xl" />
                 </div>
               </div>
-              <div className="bg-white rounded-2xl border p-6 space-y-4">
+              <div className="bg-white rounded-2xl p-6 space-y-4">
                 <div className="h-6 w-32 bg-slate-200 rounded" />
                 <div className="space-y-3">
                   {[1, 2, 3, 4].map((i) => (
@@ -185,20 +187,18 @@ export default async function LowonganDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const isExpired =
-    lowongan.tanggal_berakhir &&
-    new Date(lowongan.tanggal_berakhir) < new Date();
+  const isExpired = lowongan.is_expired || false;
   const isActive = lowongan.is_active && !isExpired;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
       <Navbar />
 
-      <main className="container mx-auto px-6 py-8 max-w-6xl">
+      <main className="container mx-auto px-4 py-8 max-w-6xl">
         {/* Back Button */}
         <Link
           href="/lowongan"
-          className="inline-flex items-center gap-2 text-slate-500 hover:text-primary transition-colors mb-6 group"
+          className="inline-flex items-center gap-2 text-slate-500 hover:text-blue-600 transition-colors mb-6 group"
         >
           <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
           Kembali ke daftar lowongan
@@ -208,8 +208,8 @@ export default async function LowonganDetailPage({ params }: PageProps) {
           {/* Main Content - Job Details */}
           <div className="lg:col-span-2 space-y-6">
             {/* Header Card */}
-            <Card className="rounded-2xl border-slate-100 shadow-sm overflow-hidden">
-              <div className="p-6 md:p-8">
+            <Card className="rounded-2xl border shadow-sm overflow-hidden">
+              <div className="p-6">
                 <div className="flex flex-wrap justify-between items-start gap-4 mb-4">
                   <Badge className={getJobTypeColor(lowongan.tipe_pekerjaan)}>
                     {getJobTypeLabel(lowongan.tipe_pekerjaan)}
@@ -220,20 +220,26 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                       Lowongan Ditutup
                     </Badge>
                   )}
+                  {lowongan.sisa_hari && lowongan.sisa_hari <= 7 && lowongan.sisa_hari > 0 && isActive && (
+                    <Badge variant="outline" className="gap-1 bg-yellow-50 text-yellow-700">
+                      <Clock className="w-3 h-3" />
+                      Segera berakhir
+                    </Badge>
+                  )}
                 </div>
 
-                <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-slate-900 mb-4">
+                <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mb-4">
                   {lowongan.judul}
                 </h1>
 
                 <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500">
                   <div className="flex items-center gap-1.5">
                     <Building2 className="w-4 h-4" />
-                    {lowongan.perusahaan?.nama}
+                    {lowongan.perusahaan?.nama || "Perusahaan Mitra"}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-4 h-4" />
-                    {lowongan.lokasi}
+                    {lowongan.lokasi || "-"}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock className="w-4 h-4" />
@@ -244,40 +250,32 @@ export default async function LowonganDetailPage({ params }: PageProps) {
             </Card>
 
             {/* Job Description */}
-            <Card className="rounded-2xl border-slate-100 shadow-sm overflow-hidden">
-              <div className="p-6 md:p-8 space-y-6">
+            <Card className="rounded-2xl border shadow-sm overflow-hidden">
+              <div className="p-6 space-y-4">
                 <div className="flex items-center gap-2">
-                  <Briefcase className="w-5 h-5 text-primary" />
+                  <Briefcase className="w-5 h-5 text-blue-600" />
                   <h2 className="text-xl font-bold text-slate-900">
                     Deskripsi Pekerjaan
                   </h2>
                 </div>
-                <div className="prose prose-slate max-w-none">
-                  <div
-                    dangerouslySetInnerHTML={{
-                      __html: lowongan.deskripsi.replace(/\n/g, "<br/>"),
-                    }}
-                  />
+                <div className="whitespace-pre-wrap text-slate-600 leading-relaxed">
+                  {lowongan.deskripsi}
                 </div>
               </div>
             </Card>
 
             {/* Requirements */}
             {lowongan.persyaratan && (
-              <Card className="rounded-2xl border-slate-100 shadow-sm overflow-hidden">
-                <div className="p-6 md:p-8 space-y-6">
+              <Card className="rounded-2xl border shadow-sm overflow-hidden">
+                <div className="p-6 space-y-4">
                   <div className="flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 text-primary" />
+                    <CheckCircle className="w-5 h-5 text-blue-600" />
                     <h2 className="text-xl font-bold text-slate-900">
                       Persyaratan
                     </h2>
                   </div>
-                  <div className="prose prose-slate max-w-none">
-                    <div
-                      dangerouslySetInnerHTML={{
-                        __html: lowongan.persyaratan.replace(/\n/g, "<br/>"),
-                      }}
-                    />
+                  <div className="whitespace-pre-wrap text-slate-600 leading-relaxed">
+                    {lowongan.persyaratan}
                   </div>
                 </div>
               </Card>
@@ -287,21 +285,29 @@ export default async function LowonganDetailPage({ params }: PageProps) {
           {/* Sidebar - Job Info & Actions */}
           <div className="space-y-6">
             {/* Action Buttons */}
-            <Card className="rounded-2xl border-slate-100 shadow-sm overflow-hidden sticky top-24">
+            <Card className="rounded-2xl border shadow-sm overflow-hidden sticky top-24">
               <div className="p-6 space-y-4">
-                <ApplyButton jobId={lowongan.id} isActive={isActive} />
+                <ApplyButton 
+                  jobId={lowongan.id} 
+                  isActive={isActive}
+                  judul={lowongan.judul}
+                  perusahaan={lowongan.perusahaan?.nama}
+                />
                 <div className="flex gap-3">
                   <BookmarkButton jobId={lowongan.id} />
-                  <ShareButton />
+                  <ShareButton 
+                    judul={lowongan.judul} 
+                    perusahaan={lowongan.perusahaan?.nama}
+                  />
                 </div>
               </div>
             </Card>
 
             {/* Job Info Card */}
-            <Card className="rounded-2xl border-slate-100 shadow-sm overflow-hidden">
+            <Card className="rounded-2xl border shadow-sm overflow-hidden">
               <div className="p-6 space-y-4">
                 <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-primary" />
+                  <Briefcase className="w-4 h-4 text-blue-600" />
                   Informasi Lowongan
                 </h3>
 
@@ -317,11 +323,8 @@ export default async function LowonganDetailPage({ params }: PageProps) {
 
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-500">Gaji</span>
-                    <span className="font-medium text-green-600">
-                      {formatSalary(
-                        lowongan.gaji_minimal,
-                        lowongan.gaji_maksimal
-                      )}
+                    <span className="font-medium text-emerald-600">
+                      {formatSalary(lowongan.gaji_minimal, lowongan.gaji_maksimal)}
                     </span>
                   </div>
 
@@ -330,16 +333,7 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-500">Lokasi</span>
                     <span className="font-medium text-slate-900">
-                      {lowongan.lokasi}
-                    </span>
-                  </div>
-
-                  <Separator />
-
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-500">Jumlah Pelamar</span>
-                    <span className="font-medium text-slate-900">
-                      {lowongan.jumlah_pelamar || 0} orang
+                      {lowongan.lokasi || "-"}
                     </span>
                   </div>
 
@@ -354,6 +348,11 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                           }`}
                         >
                           {formatDate(lowongan.tanggal_berakhir)}
+                          {lowongan.sisa_hari && lowongan.sisa_hari > 0 && !isExpired && (
+                            <span className="text-xs text-slate-400 ml-1">
+                              ({lowongan.sisa_hari} hari lagi)
+                            </span>
+                          )}
                         </span>
                       </div>
                     </>
@@ -364,25 +363,27 @@ export default async function LowonganDetailPage({ params }: PageProps) {
 
             {/* Company Info Card */}
             {lowongan.perusahaan && (
-              <Card className="rounded-2xl border-slate-100 shadow-sm overflow-hidden">
+              <Card className="rounded-2xl border shadow-sm overflow-hidden">
                 <div className="p-6 space-y-4">
                   <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-primary" />
+                    <Building2 className="w-4 h-4 text-blue-600" />
                     Tentang Perusahaan
                   </h3>
 
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 bg-gradient-to-br from-primary/10 to-primary/5 rounded-xl flex items-center justify-center font-black text-primary text-xl">
-                      {lowongan.perusahaan.nama.substring(0, 2).toUpperCase()}
+                    <div className="w-14 h-14 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl flex items-center justify-center font-bold text-blue-600 text-lg">
+                      {lowongan.perusahaan.nama?.substring(0, 2).toUpperCase() || "PT"}
                     </div>
                     <div className="flex-1">
                       <h4 className="font-semibold text-slate-900">
                         {lowongan.perusahaan.nama}
                       </h4>
-                      <p className="text-xs text-slate-500 flex items-center gap-1">
-                        <Mail className="w-3 h-3" />
-                        {lowongan.perusahaan.email}
-                      </p>
+                      {lowongan.perusahaan.email && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                          <Mail className="w-3 h-3" />
+                          {lowongan.perusahaan.email}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -409,7 +410,8 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                       <Link
                         href={lowongan.perusahaan.website}
                         target="_blank"
-                        className="flex items-center gap-2 text-primary hover:underline"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 text-blue-600 hover:underline"
                       >
                         <Globe className="w-4 h-4" />
                         Kunjungi Website
@@ -418,14 +420,11 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                     )}
                   </div>
 
-                  <Button
-                    variant="outline"
-                    className="w-full rounded-xl"
-                  >
-                    <Link href={`/perusahaan/${lowongan.perusahaan.id}`}>
+                  <Link href={`/perusahaan/${lowongan.perusahaan.id}`}>
+                    <Button variant="outline" className="w-full rounded-xl">
                       Lihat Profil Perusahaan
-                    </Link>
-                  </Button>
+                    </Button>
+                  </Link>
                 </div>
               </Card>
             )}

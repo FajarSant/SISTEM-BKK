@@ -89,8 +89,6 @@ CREATE TABLE lamaran (
     pengguna_id UUID NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     lowongan_id UUID NOT NULL REFERENCES lowongan(id) ON DELETE CASCADE,
     status status_lamaran DEFAULT 'DIPROSES',
-    resume_url TEXT,
-    catatan TEXT,
     tanggal_lamar TIMESTAMPTZ DEFAULT NOW(),
     diperbarui_pada TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(pengguna_id, lowongan_id)

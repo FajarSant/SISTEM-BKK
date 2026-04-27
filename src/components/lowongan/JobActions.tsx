@@ -1,7 +1,8 @@
+// src/components/lowongan/JobActions.tsx
 'use client';
 
-import { useState } from 'react';
-import { Bookmark, Share2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Bookmark, Share2, Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
 
@@ -15,12 +16,30 @@ interface JobActionsProps {
 export function JobActions({ lowonganId, judul, perusahaan, lokasi }: JobActionsProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+
+  // Cek status bookmark saat komponen mount
+  useEffect(() => {
+    const checkBookmark = async () => {
+      try {
+        const res = await fetch(`/api/bookmarks/check?lowongan_id=${lowonganId}`);
+        const json = await res.json();
+        if (json.success) {
+          setIsBookmarked(json.isBookmarked);
+        }
+      } catch (error) {
+        console.error("Error checking bookmark:", error);
+      }
+    };
+    checkBookmark();
+  }, [lowonganId]);
 
   const handleSave = async () => {
     try {
       setIsSaving(true);
       const res = await fetch('/api/bookmarks', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lowongan_id: lowonganId }),
       });
       
@@ -43,34 +62,61 @@ export function JobActions({ lowonganId, judul, perusahaan, lokasi }: JobActions
   };
 
   const handleShare = async () => {
-    const text = `Lowongan ${judul} di ${perusahaan} (${lokasi}). Cek di BKK SMK: ${window.location.href}`;
+    setIsSharing(true);
+    const text = `${judul} di ${perusahaan} - ${lokasi}`;
+    const url = window.location.href;
+    
     try {
       if (navigator.share) {
-        await navigator.share({ title: judul, text, url: window.location.href });
+        await navigator.share({
+          title: judul,
+          text: text,
+          url: url,
+        });
       } else {
-        await navigator.clipboard.writeText(window.location.href);
-        toast.success("Link disalin!");
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        toast.success("Link lowongan telah disalin!", {
+          description: "Silakan bagikan ke teman-teman Anda",
+          duration: 3000,
+        });
       }
-    } catch (err) {}
+    } catch (error) {
+      if (error instanceof Error && error.name !== 'AbortError') {
+        toast.error("Gagal membagikan lowongan");
+      }
+    } finally {
+      setIsSharing(false);
+    }
   };
 
   return (
-    <div className="grid grid-cols-2 gap-2 mt-4">
+    <div className="grid grid-cols-2 gap-3">
       <Button 
         variant="outline" 
         onClick={handleSave}
         disabled={isSaving}
-        className="h-10 rounded-lg text-xs font-bold"
+        className="h-11 rounded-xl gap-2 text-sm font-medium"
       >
-        <Bookmark className={`w-4 h-4 mr-2 ${isBookmarked ? 'fill-current' : ''}`} /> 
-        {isBookmarked ? 'Tersimpan' : 'Simpan'}
+        {isSaving ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : (
+          <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current text-primary' : ''}`} />
+        )}
+        {isSaving ? 'Memproses...' : (isBookmarked ? 'Tersimpan' : 'Simpan Lowongan')}
       </Button>
+      
       <Button 
         variant="outline" 
         onClick={handleShare}
-        className="h-10 rounded-lg text-xs font-bold"
+        disabled={isSharing}
+        className="h-11 rounded-xl gap-2 text-sm font-medium"
       >
-        <Share2 className="w-4 h-4 mr-2" /> Bagikan
+        {isSharing ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : (
+          <Share2 className="w-4 h-4" />
+        )}
+        {isSharing ? 'Memproses...' : 'Bagikan'}
       </Button>
     </div>
   );

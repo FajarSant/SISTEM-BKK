@@ -1,68 +1,75 @@
 // src/components/lowongan/BookmarkButton.tsx
 'use client';
 
-import { useState, useEffect } from "react";
-import { Bookmark } from "lucide-react";
+import { useState, useEffect } from 'react';
+import { Bookmark, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import Swal from "sweetalert2";
+import { toast } from 'sonner';
 
 interface BookmarkButtonProps {
-  jobId: number;
+  jobId: string;
 }
 
 export function BookmarkButton({ jobId }: BookmarkButtonProps) {
   const [isBookmarked, setIsBookmarked] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
+  // Cek status bookmark
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("auth-storage");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setUser(parsed.state?.user);
+    const checkBookmark = async () => {
+      try {
+        const res = await fetch(`/api/bookmarks/check?lowongan_id=${jobId}`);
+        const json = await res.json();
+        if (json.success) {
+          setIsBookmarked(json.isBookmarked);
+        }
+      } catch (error) {
+        console.error("Error checking bookmark:", error);
       }
-    } catch (error) {
-      console.error("Failed to get user:", error);
-    }
-  }, []);
+    };
+    checkBookmark();
+  }, [jobId]);
 
   const handleBookmark = async () => {
-    if (!user) {
-      const result = await Swal.fire({
-        title: "Perlu Login",
-        text: "Login untuk menyimpan lowongan ini",
-        icon: "info",
-        showCancelButton: true,
-        confirmButtonText: "Login",
+    try {
+      setIsLoading(true);
+      const res = await fetch('/api/bookmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lowongan_id: jobId }),
       });
-      if (result.isConfirmed) {
-        window.location.href = "/login";
+      
+      const json = await res.json();
+      
+      if (res.status === 401) {
+        toast.error("Silakan login terlebih dahulu");
+        return;
       }
-      return;
-    }
 
-    setIsBookmarked(!isBookmarked);
-    await Swal.fire({
-      title: isBookmarked ? "Dihapus" : "Tersimpan",
-      text: isBookmarked
-        ? "Lowongan dihapus dari tersimpan"
-        : "Lowongan disimpan",
-      icon: "success",
-      timer: 1500,
-      showConfirmButton: false,
-    });
+      if (json.success) {
+        setIsBookmarked(json.action === 'added');
+        toast.success(json.action === 'added' ? "Tersimpan di favorit" : "Dihapus dari favorit");
+      }
+    } catch (error) {
+      toast.error("Gagal memproses");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <Button
-      variant="outline"
+    <Button 
+      variant="outline" 
       onClick={handleBookmark}
-      className="flex-1 rounded-xl gap-2"
+      disabled={isLoading}
+      className="flex-1 rounded-xl gap-2 h-11"
     >
-      <Bookmark
-        className={`w-4 h-4 ${isBookmarked ? "fill-primary text-primary" : ""}`}
-      />
-      {isBookmarked ? "Tersimpan" : "Simpan"}
+      {isLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin" />
+      ) : (
+        <Bookmark className={`w-4 h-4 ${isBookmarked ? 'fill-current text-primary' : ''}`} />
+      )}
+      {isLoading ? 'Memproses...' : (isBookmarked ? 'Tersimpan' : 'Simpan')}
     </Button>
   );
 }
