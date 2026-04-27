@@ -220,12 +220,18 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                       Lowongan Ditutup
                     </Badge>
                   )}
-                  {lowongan.sisa_hari && lowongan.sisa_hari <= 7 && lowongan.sisa_hari > 0 && isActive && (
-                    <Badge variant="outline" className="gap-1 bg-yellow-50 text-yellow-700">
-                      <Clock className="w-3 h-3" />
-                      Segera berakhir
-                    </Badge>
-                  )}
+                  {lowongan.sisa_hari &&
+                    lowongan.sisa_hari <= 7 &&
+                    lowongan.sisa_hari > 0 &&
+                    isActive && (
+                      <Badge
+                        variant="outline"
+                        className="gap-1 bg-yellow-50 text-yellow-700"
+                      >
+                        <Clock className="w-3 h-3" />
+                        Segera berakhir
+                      </Badge>
+                    )}
                 </div>
 
                 <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mb-4">
@@ -287,22 +293,23 @@ export default async function LowonganDetailPage({ params }: PageProps) {
             {/* Action Buttons */}
             <Card className="rounded-2xl border shadow-sm overflow-hidden sticky top-24">
               <div className="p-6 space-y-4">
-                <ApplyButton 
-                  jobId={lowongan.id} 
+                <ApplyButton
+                  jobId={lowongan.id}
                   isActive={isActive}
                   judul={lowongan.judul}
                   perusahaan={lowongan.perusahaan?.nama}
+                  websitePerusahaan={lowongan.perusahaan?.website}
+                  emailPerusahaan={lowongan.perusahaan?.email}
                 />
                 <div className="flex gap-3">
                   <BookmarkButton jobId={lowongan.id} />
-                  <ShareButton 
-                    judul={lowongan.judul} 
+                  <ShareButton
+                    judul={lowongan.judul}
                     perusahaan={lowongan.perusahaan?.nama}
                   />
                 </div>
               </div>
             </Card>
-
             {/* Job Info Card */}
             <Card className="rounded-2xl border shadow-sm overflow-hidden">
               <div className="p-6 space-y-4">
@@ -324,7 +331,10 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                   <div className="flex justify-between text-sm">
                     <span className="text-slate-500">Gaji</span>
                     <span className="font-medium text-emerald-600">
-                      {formatSalary(lowongan.gaji_minimal, lowongan.gaji_maksimal)}
+                      {formatSalary(
+                        lowongan.gaji_minimal,
+                        lowongan.gaji_maksimal,
+                      )}
                     </span>
                   </div>
 
@@ -341,18 +351,22 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                     <>
                       <Separator />
                       <div className="flex justify-between text-sm">
-                        <span className="text-slate-500">Batas Pendaftaran</span>
+                        <span className="text-slate-500">
+                          Batas Pendaftaran
+                        </span>
                         <span
                           className={`font-medium ${
                             isExpired ? "text-red-600" : "text-slate-900"
                           }`}
                         >
                           {formatDate(lowongan.tanggal_berakhir)}
-                          {lowongan.sisa_hari && lowongan.sisa_hari > 0 && !isExpired && (
-                            <span className="text-xs text-slate-400 ml-1">
-                              ({lowongan.sisa_hari} hari lagi)
-                            </span>
-                          )}
+                          {lowongan.sisa_hari &&
+                            lowongan.sisa_hari > 0 &&
+                            !isExpired && (
+                              <span className="text-xs text-slate-400 ml-1">
+                                ({lowongan.sisa_hari} hari lagi)
+                              </span>
+                            )}
                         </span>
                       </div>
                     </>
@@ -361,18 +375,21 @@ export default async function LowonganDetailPage({ params }: PageProps) {
               </div>
             </Card>
 
-            {/* Company Info Card */}
             {lowongan.perusahaan && (
               <Card className="rounded-2xl border shadow-sm overflow-hidden">
                 <div className="p-6 space-y-4">
+                  {/* Header */}
                   <h3 className="font-bold text-slate-900 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-blue-600" />
                     Tentang Perusahaan
                   </h3>
 
+                  {/* Logo / Initial */}
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl flex items-center justify-center font-bold text-blue-600 text-lg">
-                      {lowongan.perusahaan.nama?.substring(0, 2).toUpperCase() || "PT"}
+                      {lowongan.perusahaan.nama
+                        ?.substring(0, 2)
+                        .toUpperCase() || "PT"}
                     </div>
                     <div className="flex-1">
                       <h4 className="font-semibold text-slate-900">
@@ -387,12 +404,14 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                     </div>
                   </div>
 
+                  {/* Deskripsi Perusahaan */}
                   {lowongan.perusahaan.deskripsi && (
                     <p className="text-sm text-slate-600 line-clamp-3">
                       {lowongan.perusahaan.deskripsi}
                     </p>
                   )}
 
+                  {/* Kontak Perusahaan */}
                   <div className="space-y-2 text-sm">
                     {lowongan.perusahaan.telepon && (
                       <div className="flex items-center gap-2 text-slate-600">
@@ -407,24 +426,47 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                       </div>
                     )}
                     {lowongan.perusahaan.website && (
-                      <Link
-                        href={lowongan.perusahaan.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-blue-600 hover:underline"
-                      >
-                        <Globe className="w-4 h-4" />
-                        Kunjungi Website
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
+                      <div className="flex items-center gap-2 text-slate-600">
+                        <Globe className="w-4 h-4 text-slate-400" />
+                        <a
+                          href={lowongan.perusahaan.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:underline break-all"
+                        >
+                          {lowongan.perusahaan.website}
+                        </a>
+                      </div>
                     )}
                   </div>
 
-                  <Link href={`/perusahaan/${lowongan.perusahaan.id}`}>
-                    <Button variant="outline" className="w-full rounded-xl">
-                      Lihat Profil Perusahaan
-                    </Button>
-                  </Link>
+                  {/* Tombol Aksi */}
+                  <div className="flex gap-3">
+                    {lowongan.perusahaan.website && (
+                      <a
+                        href={lowongan.perusahaan.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1"
+                      >
+                        <Button
+                          variant="outline"
+                          className="w-full rounded-xl gap-2"
+                        >
+                          <Globe className="w-4 h-4" />
+                          Kunjungi Website
+                        </Button>
+                      </a>
+                    )}
+                    <Link
+                      href={`/perusahaan/${lowongan.perusahaan.id}`}
+                      className="flex-1"
+                    >
+                      <Button variant="outline" className="w-full rounded-xl">
+                        Lihat Profil
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </Card>
             )}

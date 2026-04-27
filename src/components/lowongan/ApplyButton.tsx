@@ -1,8 +1,9 @@
+// src/components/lowongan/ApplyButton.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Briefcase, Loader2, FileText, AlertCircle } from 'lucide-react';
+import { Briefcase, Loader2, FileText, AlertCircle, ExternalLink, CheckCircle } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import Swal from 'sweetalert2';
 import type { SweetAlertIcon } from 'sweetalert2';
@@ -22,14 +23,113 @@ interface ApplyButtonProps {
   isActive: boolean;
   judul?: string;
   perusahaan?: string;
+  websitePerusahaan?: string | null;
+  emailPerusahaan?: string | null;
 }
 
-export function ApplyButton({ jobId, isActive, judul, perusahaan }: ApplyButtonProps) {
+export function ApplyButton({ 
+  jobId, 
+  isActive, 
+  judul, 
+  perusahaan, 
+  websitePerusahaan,
+  emailPerusahaan 
+}: ApplyButtonProps) {
   const [isApplying, setIsApplying] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [hasApplied, setHasApplied] = useState(false);
+  const [applicationStatus, setApplicationStatus] = useState<string | null>(null);
   const router = useRouter();
 
+  // Cek apakah sudah pernah melamar
+  useEffect(() => {
+    const checkApplication = async () => {
+      try {
+        const res = await fetch(`/api/lamaran?lowongan_id=${jobId}`, {
+          credentials: 'include',
+        });
+        const json = await res.json();
+        
+        if (json.success && json.data && json.data.length > 0) {
+          const application = json.data[0];
+          setHasApplied(true);
+          setApplicationStatus(application.status);
+        }
+      } catch (error) {
+        console.error("Error checking application:", error);
+      }
+    };
+    
+    if (isActive) {
+      checkApplication();
+    }
+  }, [jobId, isActive]);
+
   const handleApplyClick = () => {
+    if (hasApplied) {
+      // Tampilkan informasi sudah melamar
+      let statusMessage = '';
+      let statusIcon = '';
+      let statusColor = '';
+      
+      switch (applicationStatus) {
+        case 'DIPROSES':
+          statusMessage = 'Lamaran Anda sedang diproses oleh perusahaan.';
+          statusIcon = '⏳';
+          statusColor = '#f59e0b';
+          break;
+        case 'DITERIMA':
+          statusMessage = 'Selamat! Lamaran Anda telah diterima. Perusahaan akan segera menghubungi Anda.';
+          statusIcon = '🎉';
+          statusColor = '#10b981';
+          break;
+        case 'DITOLAK':
+          statusMessage = 'Mohon maaf, lamaran Anda belum berhasil. Tetap semangat dan coba lowongan lainnya!';
+          statusIcon = '😔';
+          statusColor = '#ef4444';
+          break;
+        default:
+          statusMessage = 'Anda sudah melamar untuk lowongan ini.';
+          statusIcon = 'ℹ️';
+          statusColor = '#3b82f6';
+      }
+      
+      Swal.fire({
+        icon: 'info',
+        title: 'Anda Sudah Melamar',
+        html: `
+          <div class="text-left">
+            <p class="mb-3">${statusMessage}</p>
+            <div class="bg-${applicationStatus === 'DITERIMA' ? 'green' : applicationStatus === 'DITOLAK' ? 'red' : 'blue'}-50 p-3 rounded-lg mt-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${statusIcon}</span>
+                <span class="text-sm font-semibold">Status: ${applicationStatus}</span>
+              </div>
+            </div>
+            ${websitePerusahaan ? `
+              <div class="mt-3 p-3 bg-blue-50 rounded-lg">
+                <p class="text-sm text-blue-800 mb-2">💡 Informasi Tambahan:</p>
+                <p class="text-sm text-blue-700">Kunjungi website perusahaan untuk informasi lebih lanjut:</p>
+                <a href="${websitePerusahaan}" target="_blank" rel="noopener noreferrer" 
+                   class="inline-flex items-center gap-1 mt-2 text-blue-600 hover:text-blue-800 underline">
+                  ${websitePerusahaan} <ExternalLink class="w-3 h-3" />
+                </a>
+              </div>
+            ` : emailPerusahaan ? `
+              <div class="mt-3 p-3 bg-blue-50 rounded-lg">
+                <p class="text-sm text-blue-800 mb-2">💡 Informasi Tambahan:</p>
+                <p class="text-sm text-blue-700">Hubungi perusahaan via email:</p>
+                <p class="text-sm font-mono mt-1">${emailPerusahaan}</p>
+              </div>
+            ` : ''}
+          </div>
+        `,
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#3085d6',
+      });
+      return;
+    }
+    
     setShowConfirm(true);
   };
 
@@ -53,6 +153,10 @@ export function ApplyButton({ jobId, isActive, judul, perusahaan }: ApplyButtonP
         confirmButtonText: 'OK',
       });
     }
+  };
+
+  const openWebsite = (url: string) => {
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const handleConfirmApply = async () => {
@@ -99,15 +203,70 @@ export function ApplyButton({ jobId, isActive, judul, perusahaan }: ApplyButtonP
       }
 
       if (json.success) {
-        showAlert('success', 'Berhasil Melamar!', `Lamaran Anda untuk posisi "${judul || 'ini'}" telah terkirim.`);
+        setHasApplied(true);
+        setApplicationStatus('DIPROSES');
         
-        // Refresh halaman setelah 2 detik
-        setTimeout(() => {
-          router.refresh();
-        }, 2000);
+        // Jika berhasil melamar, tanyakan apakah ingin mengunjungi website perusahaan
+        const result = await Swal.fire({
+          icon: 'success',
+          title: 'Berhasil Melamar!',
+          html: `
+            <p>Lamaran Anda untuk posisi "<strong>${judul || 'ini'}</strong>" telah terkirim.</p>
+            <div class="mt-3 p-3 bg-green-50 rounded-lg">
+              <p class="text-sm text-green-800">✅ Status: DIPROSES</p>
+              <p class="text-xs text-green-600 mt-1">Perusahaan akan segera memproses lamaran Anda.</p>
+            </div>
+            ${websitePerusahaan ? `
+              <div class="mt-4 p-3 bg-blue-50 rounded-lg">
+                <p class="text-sm text-blue-800 mb-2">💡 Tips:</p>
+                <p class="text-sm text-blue-700">Kunjungi website perusahaan untuk melengkapi lamaran Anda:</p>
+                <a href="${websitePerusahaan}" target="_blank" rel="noopener noreferrer" 
+                   class="inline-flex items-center gap-1 mt-2 text-blue-600 hover:text-blue-800 underline">
+                  ${websitePerusahaan} <ExternalLink class="w-3 h-3" />
+                </a>
+              </div>
+            ` : emailPerusahaan ? `
+              <div class="mt-4 p-3 bg-blue-50 rounded-lg">
+                <p class="text-sm text-blue-800 mb-2">💡 Tips:</p>
+                <p class="text-sm text-blue-700">Kirimkan CV Anda melalui email ke:</p>
+                <p class="text-sm font-mono mt-1">${emailPerusahaan}</p>
+              </div>
+            ` : ''}
+          `,
+          confirmButtonText: websitePerusahaan ? 'Kunjungi Website' : 'Lihat Lamaran Saya',
+          showCancelButton: true,
+          cancelButtonText: 'Tutup',
+          confirmButtonColor: '#3085d6',
+          cancelButtonColor: '#6c757d',
+        });
+
+        if (result.isConfirmed) {
+          if (websitePerusahaan) {
+            openWebsite(websitePerusahaan);
+          } else {
+            router.push('/lamaran-saya');
+          }
+        }
       } else {
         if (json.message?.includes('sudah melamar')) {
-          showAlert('warning', 'Sudah Melamar', 'Anda sudah melamar untuk lowongan ini');
+          Swal.fire({
+            icon: 'warning',
+            title: 'Sudah Melamar',
+            html: `
+              <p>Anda sudah melamar untuk lowongan ini.</p>
+              <div class="mt-3 p-3 bg-${applicationStatus === 'DITERIMA' ? 'green' : applicationStatus === 'DITOLAK' ? 'red' : 'blue'}-50 rounded-lg">
+                <p class="text-sm font-semibold">Status: ${applicationStatus || 'DIPROSES'}</p>
+              </div>
+              ${websitePerusahaan ? `
+                <div class="mt-3 p-3 bg-blue-50 rounded-lg">
+                  <p class="text-sm">Kunjungi website perusahaan untuk informasi lebih lanjut:</p>
+                  <a href="${websitePerusahaan}" target="_blank" class="text-blue-600 underline text-sm">${websitePerusahaan}</a>
+                </div>
+              ` : ''}
+            `,
+            confirmButtonText: 'OK',
+            confirmButtonColor: '#3085d6',
+          });
         } else if (json.message?.includes('tidak aktif')) {
           showAlert('error', 'Lowongan Ditutup', 'Lowongan ini sudah tidak aktif');
         } else if (json.message?.includes('batas akhir')) {
@@ -138,6 +297,18 @@ export function ApplyButton({ jobId, isActive, judul, perusahaan }: ApplyButtonP
       >
         <AlertCircle className="w-4 h-4 mr-2" />
         Lowongan Ditutup
+      </Button>
+    );
+  }
+
+  if (hasApplied) {
+    return (
+      <Button 
+        onClick={handleApplyClick}
+        className="w-full rounded-xl h-11 bg-green-600 hover:bg-green-700 gap-2 shadow-md shadow-green-600/20 transition-all duration-200"
+      >
+        <CheckCircle className="w-4 h-4" />
+        Sudah Melamar
       </Button>
     );
   }
@@ -181,6 +352,14 @@ export function ApplyButton({ jobId, isActive, judul, perusahaan }: ApplyButtonP
                   <div className="font-semibold text-slate-900">{judul || 'Lowongan'}</div>
                   <div className="text-xs text-slate-500 mt-1">{perusahaan || 'Perusahaan'}</div>
                 </div>
+                {websitePerusahaan && (
+                  <div className="bg-blue-50 p-3 rounded-lg mt-2">
+                    <div className="text-xs text-blue-700 flex items-start gap-2">
+                      <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                      <span>Setelah melamar, Anda akan diarahkan ke website perusahaan untuk melengkapi aplikasi.</span>
+                    </div>
+                  </div>
+                )}
                 <div className="bg-amber-50 p-3 rounded-lg mt-2">
                   <div className="text-xs text-amber-700 flex items-start gap-2">
                     <AlertCircle className="w-3 h-3 mt-0.5 flex-shrink-0" />

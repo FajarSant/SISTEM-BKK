@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { Share2, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { toast } from 'sonner';
+import Swal from 'sweetalert2';
 
 interface ShareButtonProps {
   judul?: string;
@@ -18,24 +18,33 @@ export function ShareButton({ judul, perusahaan }: ShareButtonProps) {
     setIsSharing(true);
     const url = window.location.href;
     const title = judul ? `Lowongan ${judul} di ${perusahaan}` : document.title;
+    const text = `Lihat lowongan menarik ini: ${title}`;
     
     try {
       if (navigator.share) {
         await navigator.share({
           title: title,
-          text: "Lihat lowongan menarik ini!",
+          text: text,
           url: url,
         });
       } else {
-        await navigator.clipboard.writeText(url);
-        toast.success("Link lowongan telah disalin!", {
-          description: "Silakan bagikan ke teman-teman Anda",
-          duration: 3000,
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        Swal.fire({
+          icon: 'success',
+          title: 'Link Disalin!',
+          text: 'Link lowongan telah disalin ke clipboard',
+          timer: 1500,
+          showConfirmButton: false,
         });
       }
     } catch (error) {
       if (error instanceof Error && error.name !== 'AbortError') {
-        toast.error("Gagal membagikan lowongan");
+        Swal.fire({
+          icon: 'error',
+          title: 'Gagal',
+          text: 'Tidak dapat membagikan lowongan',
+          confirmButtonColor: '#3085d6',
+        });
       }
     } finally {
       setIsSharing(false);

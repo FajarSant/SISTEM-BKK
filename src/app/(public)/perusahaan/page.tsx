@@ -23,7 +23,7 @@ interface Perusahaan {
   nama: string;
   alamat: string;
   deskripsi?: string;
-  lowongan_count?: number;
+  total_lowongan: number;
 }
 
 export default function PerusahaanPage() {
@@ -205,7 +205,7 @@ export default function PerusahaanPage() {
                             </div>
                             <div>
                               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Lowongan Aktif</p>
-                              <p className="text-sm font-black text-slate-900">{company.lowongan_count || 0} Tersedia</p>
+                              <p className="text-sm font-black text-slate-900">{company.total_lowongan || 0} Tersedia</p>
                             </div>
                           </div>
                           <Button variant="ghost" size="icon" className="rounded-full hover:bg-primary/5 hover:text-primary transition-all group/btn">
