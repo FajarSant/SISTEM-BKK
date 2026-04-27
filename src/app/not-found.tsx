@@ -17,8 +17,8 @@ export default function NotFound() {
       
       <main className="flex-1 flex items-center justify-center p-6 relative overflow-hidden">
         {/* Background Decorative Elements */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none"></div>
-        <div className="absolute top-1/4 right-1/4 w-[300px] h-[300px] bg-blue-400/5 rounded-full blur-[100px] pointer-events-none"></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-125 h-125 bg-primary/5 rounded-full blur-[120px] pointer-events-none"></div>
+        <div className="absolute top-1/4 right-1/4 w-75 h-75 bg-blue-400/5 rounded-full blur-[100px] pointer-events-none"></div>
 
         <div className="max-w-2xl w-full text-center relative z-10">
           {/* Icon Area */}
@@ -49,7 +49,7 @@ export default function NotFound() {
           {/* Action Buttons */}
           <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Button 
-              asChild
+              
               className="h-16 px-10 rounded-2xl bg-primary hover:bg-primary/90 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 group w-full sm:w-auto"
             >
               <Link href="/">
@@ -58,7 +58,7 @@ export default function NotFound() {
             </Button>
             
             <Button 
-              asChild
+              
               variant="outline"
               className="h-16 px-10 rounded-2xl border-2 border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-black uppercase tracking-widest text-[10px] hover:bg-slate-50 transition-all w-full sm:w-auto"
             >

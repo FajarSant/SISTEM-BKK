@@ -1,117 +1,85 @@
-// app/api/auth/me/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabaseAdmin';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
+import { SESSION_COOKIE_NAME } from '@/lib/session';
 
 export const runtime = 'nodejs';
 
-export async function GET(req: NextRequest) {
+export async function POST(req: NextRequest) {
   try {
-    // Ambil token dari cookie
     const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     
-    if (!token) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          message: 'Unauthorized - No session token' 
-        },
-        { status: 401 }
-      );
+    if (token) {
+      await invalidateSession(token);
     }
 
-    // Verifikasi token
-    const session = verifySessionToken(token);
-    
-    if (!session) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          message: 'Unauthorized - Invalid or expired session' 
-        },
-        { status: 401 }
-      );
-    }
-
-    const supabase = createAdminClient();
-    
-    // Ambil data user dari database
-    const { data: pengguna, error } = await supabase
-      .from('pengguna')
-      .select(`
-        id,
-        nisn,
-        nama,
-        email,
-        peran,
-        telepon,
-        alamat,
-        bio,
-        tanggal_lahir,
-        jenis_kelamin,
-        angkatan,
-        jurusan,
-        status_saat_ini,
-        is_active,
-        dibuat_pada
-      `)
-      .eq('id', session.pengguna_id)
-      .single();
-
-    if (error) {
-      console.error('Supabase error:', error);
-      return NextResponse.json(
-        { 
-          success: false, 
-          message: 'User not found' 
-        },
-        { status: 404 }
-      );
-    }
-
-    if (!pengguna) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          message: 'User not found' 
-        },
-        { status: 404 }
-      );
-    }
-
-    // Return data user
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
-      message: 'OK',
-      data: {
-        pengguna: {
-          id: pengguna.id,
-          nisn: pengguna.nisn,
-          nama: pengguna.nama,
-          email: pengguna.email,
-          peran: pengguna.peran,
-          telepon: pengguna.telepon,
-          alamat: pengguna.alamat,
-          bio: pengguna.bio,
-          tanggal_lahir: pengguna.tanggal_lahir,
-          jenis_kelamin: pengguna.jenis_kelamin,
-          angkatan: pengguna.angkatan,
-          jurusan: pengguna.jurusan,
-          status_saat_ini: pengguna.status_saat_ini,
-          is_active: pengguna.is_active,
-          dibuat_pada: pengguna.dibuat_pada,
-        },
-      },
+      message: 'Logged out successfully'
     });
+
+    response.cookies.set({
+      name: SESSION_COOKIE_NAME,
+      value: '',
+      path: '/',
+      maxAge: -1, 
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+
+    response.cookies.delete('refresh_token');
+    
+    return response;
     
   } catch (error) {
-    console.error('Auth me error:', error);
-    return NextResponse.json(
-      { 
-        success: false, 
-        message: 'Internal server error' 
-      },
-      { status: 500 }
-    );
+    console.error('[Logout] Error:', error);
+    
+    const response = NextResponse.json({
+      success: true,
+      message: 'Logged out successfully'
+    });
+    
+    response.cookies.set({
+      name: SESSION_COOKIE_NAME,
+      value: '',
+      path: '/',
+      maxAge: -1,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+    });
+    
+    return response;
   }
+}
+
+async function invalidateSession(token: string): Promise<void> {
+  try {
+    // If you have a sessions table
+    // const supabase = createAdminClient();
+    // await supabase
+    //   .from('sessions')
+    //   .update({ is_active: false, revoked_at: new Date().toISOString() })
+    //   .eq('token', token);
+    
+    // await redis.setex(`blacklist:${token}`, 3600, 'revoked');
+  } catch (error) {
+    console.error('[Logout] Failed to invalidate session:', error);
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const response = NextResponse.redirect(new URL('/login', req.url));
+  
+  // Clear cookie on redirect - FIXED
+  response.cookies.set({
+    name: SESSION_COOKIE_NAME,
+    value: '',
+    path: '/',
+    maxAge: -1,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+  });
+  
+  return response;
 }

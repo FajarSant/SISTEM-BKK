@@ -1,4 +1,3 @@
-// app/api/auth/login/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabaseAdmin';
 import { createSessionToken, SESSION_COOKIE_NAME } from '@/lib/session';
@@ -20,7 +19,6 @@ export async function POST(req: NextRequest) {
 
     const supabase = createAdminClient();
     
-    // Panggil fungsi login dari database
     const { data: userData, error: loginError } = await supabase.rpc('login', {
       p_nisn: nisn,
       p_password: password,
@@ -49,7 +47,6 @@ export async function POST(req: NextRequest) {
 
     const user = userData[0];
     
-    // Create session token
     const sessionToken = createSessionToken({
       pengguna_id: user.user_id,
       peran: user.peran,
@@ -57,7 +54,6 @@ export async function POST(req: NextRequest) {
 
     console.log('Session token created, length:', sessionToken.length);
 
-    // Buat response
     const response = NextResponse.json({
       success: true,
       message: 'Login berhasil',
@@ -71,12 +67,11 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Set cookie dengan konfigurasi yang benar
     response.cookies.set({
       name: SESSION_COOKIE_NAME,
       value: sessionToken,
       httpOnly: true,
-      secure: false, // false untuk development (localhost)
+      secure: false, 
       sameSite: 'lax',
       maxAge: 60 * 60 * 24 * 7, // 7 hari
       path: '/',

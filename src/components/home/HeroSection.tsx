@@ -1,8 +1,9 @@
+// src/components/home/HeroSection.tsx
 "use client";
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles, ArrowRight, Users, Briefcase, Building } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
@@ -45,12 +46,16 @@ export function HeroSection({ statsData }: HeroSectionProps) {
           sizes="100vw"
           quality={75}
           className="object-cover scale-105"
+          onError={(e) => {
+            console.error("Hero image failed to load");
+            e.currentTarget.style.display = "none";
+          }}
         />
 
         {/* OVERLAY GRADIENT (IMPORTANT FOR READABILITY) */}
         <div className="absolute inset-0 bg-black/70" />
-        <div className="absolute inset-0 bg-linear-to-r from-slate-950/90 via-slate-900/70 to-slate-900/40" />
-        <div className="absolute inset-0 bg-grid-white/[0.03] bg-size-[60px_60px]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/70 to-slate-900/40" />
+        <div className="absolute inset-0 bg-grid-white/[0.03] bg-[size:60px_60px]" />
       </div>
 
       {/* floating glow */}
@@ -75,7 +80,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
           {/* title */}
           <h1 className="text-5xl md:text-7xl font-black text-white leading-tight">
             Bangun Karir{" "}
-            <span className="text-transparent bg-clip-text bg-linear-to-r from-primary to-blue-400">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-blue-400">
               Masa Depan
             </span>{" "}
             Lebih Cepat
@@ -92,7 +97,6 @@ export function HeroSection({ statsData }: HeroSectionProps) {
             {!user ? (
               <>
                 <Button
-                  
                   size="lg"
                   className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition"
                 >
@@ -103,7 +107,6 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                 </Button>
 
                 <Button
-                  
                   size="lg"
                   variant="outline"
                   className="h-14 px-8 rounded-2xl bg-white/10 border-white/20 text-white hover:bg-white/20"
@@ -114,7 +117,6 @@ export function HeroSection({ statsData }: HeroSectionProps) {
             ) : (
               <>
                 <Button
-                  
                   size="lg"
                   className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition"
                 >
@@ -122,7 +124,6 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                 </Button>
 
                 <Button
-                  
                   size="lg"
                   variant="outline"
                   className="h-14 px-8 rounded-2xl bg-white/10 border-white/20 text-white hover:bg-white/20"
@@ -140,23 +141,28 @@ export function HeroSection({ statsData }: HeroSectionProps) {
             initial="hidden"
             animate="visible"
           >
-            {statsData.map((stat, i) => (
-              <motion.div
-                key={i}
-                variants={fadeInUp}
-                className="text-center md:text-left"
-              >
-                <div className="flex items-center justify-center md:justify-start gap-2">
-                  <stat.icon className={`w-5 h-5 ${stat.color}`} />
-                  <div className="text-2xl md:text-3xl font-black text-white">
-                    {stat.value}
+            {statsData && statsData.map((stat, i) => {
+              const IconComponent = stat.icon;
+              return (
+                <motion.div
+                  key={i}
+                  variants={fadeInUp}
+                  className="text-center md:text-left"
+                >
+                  <div className="flex items-center justify-center md:justify-start gap-2">
+                    {IconComponent && (
+                      <IconComponent className={`w-5 h-5 ${stat.color}`} />
+                    )}
+                    <div className="text-2xl md:text-3xl font-black text-white">
+                      {stat.value}
+                    </div>
                   </div>
-                </div>
-                <div className="text-xs text-slate-300 uppercase tracking-wider mt-1">
-                  {stat.label}
-                </div>
-              </motion.div>
-            ))}
+                  <div className="text-xs text-slate-300 uppercase tracking-wider mt-1">
+                    {stat.label}
+                  </div>
+                </motion.div>
+              );
+            })}
           </motion.div>
         </motion.div>
       </div>

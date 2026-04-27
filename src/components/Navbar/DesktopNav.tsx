@@ -1,13 +1,11 @@
-// components/Navbar/DesktopNav.tsx
 'use client';
 
 import Link from 'next/link';
-import { LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface NavLink {
   name: string;
   href: string;
-  icon: LucideIcon | null;
 }
 
 interface DesktopNavProps {
@@ -17,18 +15,26 @@ interface DesktopNavProps {
 
 export function DesktopNav({ navLinks, pathname }: DesktopNavProps) {
   return (
-    <nav className="hidden md:flex items-center gap-6">
+    <nav className="hidden md:flex items-center gap-1 lg:gap-2">
       {navLinks.map((link) => {
         const isActive = pathname === link.href;
+        
         return (
           <Link
             key={link.name}
             href={link.href}
-            className={`text-sm font-medium transition-colors hover:text-primary ${
-              isActive ? 'text-primary border-b-2 border-primary' : 'text-gray-600'
-            }`}
+            className={cn(
+              "relative px-3 py-2 rounded-lg text-sm font-medium transition-all",
+              "hover:bg-accent hover:text-accent-foreground",
+              isActive 
+                ? "text-primary bg-primary/10" 
+                : "text-muted-foreground"
+            )}
           >
             {link.name}
+            {isActive && (
+              <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-primary rounded-full" />
+            )}
           </Link>
         );
       })}
