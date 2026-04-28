@@ -1,11 +1,16 @@
+// app/lowongan/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
+import { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { Footer } from "@/components/home/Footer";
 import { LowonganList } from "@/components/lowongan/LowonganList";
-import { Sparkles, ArrowRight, Loader2 } from "lucide-react";
+import { Sparkles, ArrowRight } from "lucide-react";
+
+// Metadata tidak bisa digunakan di Client Component, pindahkan ke layout atau gunakan next/head
+// export const metadata: Metadata = { ... }; // Hapus ini
 
 export default function LowonganPage() {
   const [initialJobs, setInitialJobs] = useState([]);
@@ -15,20 +20,12 @@ export default function LowonganPage() {
   useEffect(() => {
     const fetchJobs = async () => {
       try {
-        setLoading(true);
-        const response = await fetch('/api/lowongan?limit=10&page=1');
-        
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        
-        const json = await response.json();
+        const res = await fetch('/api/lowongan?limit=10&page=1');
+        const json = await res.json();
         
         if (json.success) {
           setInitialJobs(json.data || []);
           setTotal(json.pagination?.total || 0);
-        } else {
-          console.error('API error:', json.message);
         }
       } catch (error) {
         console.error('Failed to fetch jobs:', error);
@@ -44,9 +41,8 @@ export default function LowonganPage() {
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
         <Navbar />
-        <div className="container mx-auto px-4 py-32 text-center">
-          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-          <p className="text-slate-500">Memuat lowongan pekerjaan...</p>
+        <div className="container mx-auto px-4 py-20">
+          <JobListSkeleton />
         </div>
         <Footer />
       </div>
@@ -127,6 +123,36 @@ export default function LowonganPage() {
       </section>
 
       <Footer />
+    </div>
+  );
+}
+
+function JobListSkeleton() {
+  return (
+    <div className="space-y-6 max-w-6xl mx-auto">
+      <div className="h-12 bg-white rounded-xl animate-pulse shadow-sm" />
+      <div className="h-4 w-48 bg-slate-200 rounded animate-pulse" />
+      <div className="space-y-4">
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div key={i} className="bg-white rounded-2xl p-6 animate-pulse shadow-sm">
+            <div className="flex gap-4">
+              <div className="w-16 h-16 bg-slate-100 rounded-xl" />
+              <div className="flex-1 space-y-3">
+                <div className="flex gap-3">
+                  <div className="h-5 w-20 bg-slate-100 rounded-full" />
+                  <div className="h-5 w-24 bg-slate-100 rounded-full" />
+                </div>
+                <div className="h-6 w-3/4 bg-slate-100 rounded" />
+                <div className="flex gap-4">
+                  <div className="h-4 w-32 bg-slate-100 rounded" />
+                  <div className="h-4 w-28 bg-slate-100 rounded" />
+                  <div className="h-4 w-36 bg-slate-100 rounded" />
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
