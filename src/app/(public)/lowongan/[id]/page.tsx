@@ -9,7 +9,6 @@ import {
   Briefcase,
   CheckCircle,
   AlertCircle,
-  ExternalLink,
   Phone,
   Mail,
   Globe,
@@ -25,6 +24,9 @@ import { Footer } from "@/components/home/Footer";
 import { ApplyButton } from "@/components/lowongan/ApplyButton";
 import { BookmarkButton } from "@/components/lowongan/BookmarkButton";
 import { ShareButton } from "@/components/lowongan/ShareButton";
+
+// ✅ Tambahkan konfigurasi ISR
+export const revalidate = 60;
 
 // Types sesuai API response
 interface Perusahaan {
@@ -55,28 +57,27 @@ interface LowonganDetail {
   perusahaan?: Perusahaan | null;
 }
 
-// Fetch job detail di server dengan error handling lebih baik
+// Fetch job detail di server - ✅ Hapus cache yang tidak perlu
 async function getLowonganDetail(id: string): Promise<LowonganDetail | null> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ;
 
   try {
+    // ✅ Hanya gunakan next.revalidate, tanpa cache: 'no-store'
     const res = await fetch(`${baseUrl}/api/lowongan/${id}`, {
       next: { revalidate: 60 },
-      headers: {
-        "Content-Type": "application/json",
-      },
     });
+
+    // Cek apakah response OK
+    if (!res.ok) {
+      if (res.status === 404) return null;
+      throw new Error(`HTTP error! status: ${res.status}`);
+    }
 
     // Cek apakah response adalah JSON
     const contentType = res.headers.get("content-type");
     if (!contentType || !contentType.includes("application/json")) {
-      console.error("API returned non-JSON response:", await res.text());
+      console.error("API returned non-JSON response");
       return null;
-    }
-
-    if (!res.ok) {
-      if (res.status === 404) return null;
-      throw new Error(`HTTP error! status: ${res.status}`);
     }
 
     const json = await res.json();
@@ -208,10 +209,6 @@ function ErrorState({ message }: { message: string }) {
                 Kembali ke Daftar
               </Button>
             </Link>
-            <Button onClick={() => window.location.reload()} className="gap-2">
-              <RefreshCw className="w-4 h-4" />
-              Coba Lagi
-            </Button>
           </div>
         </Card>
       </main>

@@ -150,8 +150,6 @@ export async function GET(
       );
     }
 
-    console.log(`[API] Fetching lowongan with ID: ${id}`);
-
     const supabase = await createClient();
 
     // Query dengan join ke perusahaan - gunakan single() untuk hasil tunggal
@@ -207,7 +205,6 @@ export async function GET(
     }
 
     if (!data) {
-      console.log(`[API] Lowongan with ID ${id} not found`);
       return NextResponse.json(
         { 
           success: false, 
@@ -218,15 +215,11 @@ export async function GET(
     }
 
     // Log untuk debugging
-    console.log('[API] Raw data perusahaan:', data.perusahaan);
-    console.log('[API] Isi perusahaan:', JSON.stringify(data.perusahaan, null, 2));
 
     // Format response dengan tipe yang jelas
     const formattedData = formatLowongan(data as unknown as Record<string, unknown>);
 
     const executionTime = Date.now() - startTime;
-    console.log(`[API] GET /api/lowongan/${id} completed in ${executionTime}ms`);
-    console.log('[API] Formatted perusahaan:', formattedData.perusahaan);
 
     // Return response dengan data perusahaan lengkap
     return NextResponse.json({
@@ -236,7 +229,6 @@ export async function GET(
     });
 
   } catch (error) {
-    console.error('[API] Unexpected error:', error);
     return NextResponse.json(
       { 
         success: false, 

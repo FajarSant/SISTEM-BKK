@@ -1,3 +1,4 @@
+// app/page.tsx
 import { Suspense, lazy, useMemo } from "react";
 import Navbar from "@/components/Navbar";
 import { HeroSection } from "@/components/home/HeroSection";
@@ -6,6 +7,9 @@ import { TestimonialsSection } from "@/components/home/TestimonialsSection";
 import { HowItWorksSection } from "@/components/home/HowItWorksSection";
 import { CTASection } from "@/components/home/CTASection";
 import { Footer } from "@/components/home/Footer";
+
+// ✅ Tambahkan konfigurasi ISR
+export const revalidate = 60;
 
 // Lazy load RecentJobsSection for better performance
 const RecentJobsSection = lazy(() => 
@@ -37,7 +41,7 @@ type TestimonialItem = {
   type: "company" | "alumni";
 };
 
-// Static data with proper typing
+// Static data
 const statsData: StatItem[] = [
   {
     label: "Mitra Aktif",
@@ -113,12 +117,7 @@ const testimonials: TestimonialItem[] = [
   },
 ];
 
-/* =========================
-   PAGE WITH OPTIMIZATIONS
-========================= */
-
 export default function Home() {
-  // Memoize static data to prevent unnecessary re-renders
   const memoizedStats = useMemo(() => statsData, []);
   const memoizedPartners = useMemo(() => partners, []);
   const memoizedTestimonials = useMemo(() => testimonials, []);
@@ -129,24 +128,15 @@ export default function Home() {
       <Navbar />
 
       <main className="flex-1">
-        {/* HERO - with priority loading */}
         <HeroSection statsData={memoizedStats} />
-
-        {/* PARTNERS */}
         <PartnersSection partners={memoizedPartners} />
-
-        {/* TESTIMONIALS */}
         <TestimonialsSection testimonials={memoizedTestimonials} />
-
-        {/* HOW IT WORKS */}
         <HowItWorksSection steps={memoizedSteps} />
 
-        {/* RECENT JOBS - Lazy loaded with improved fallback */}
         <Suspense fallback={<RecentJobsSkeleton />}>
           <RecentJobsSection />
         </Suspense>
 
-        {/* CTA */}
         <CTASection />
       </main>
 
@@ -155,22 +145,16 @@ export default function Home() {
   );
 }
 
-/* =========================
-   OPTIMIZED SKELETON
-========================= */
-
 function RecentJobsSkeleton() {
   return (
     <section className="py-24 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-950">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header skeleton */}
-        <div className="space-y-4 mb-12 max-w-2xl mx-auto lg:mx-0 text-center lg:text-left">
-          <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded-full animate-pulse mx-auto lg:mx-0" />
-          <div className="h-8 w-64 bg-slate-200 dark:bg-slate-700 rounded-lg animate-pulse mx-auto lg:mx-0" />
-          <div className="h-4 w-48 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto lg:mx-0" />
+        <div className="space-y-4 mb-12 max-w-2xl mx-auto text-center">
+          <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded-full animate-pulse mx-auto" />
+          <div className="h-8 w-64 bg-slate-200 dark:bg-slate-700 rounded-lg animate-pulse mx-auto" />
+          <div className="h-4 w-48 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto" />
         </div>
 
-        {/* Cards skeleton */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {Array.from({ length: 6 }, (_, i) => (
             <div
@@ -185,10 +169,6 @@ function RecentJobsSkeleton() {
                 <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
                 <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
                 <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-2/3" />
-                <div className="flex gap-2 mt-4">
-                  <div className="h-8 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
-                  <div className="h-8 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
-                </div>
               </div>
             </div>
           ))}

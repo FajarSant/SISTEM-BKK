@@ -1,51 +1,57 @@
-// app/lowongan/page.tsx
-import { Suspense } from "react";
-import { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { Footer } from "@/components/home/Footer";
 import { LowonganList } from "@/components/lowongan/LowonganList";
-import { Briefcase, TrendingUp, Users, Building2, Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles, ArrowRight, Loader2 } from "lucide-react";
 
-export const metadata: Metadata = {
-  title: "Lowongan Pekerjaan | BKK SMK",
-  description: "Temukan ribuan lowongan pekerjaan terbaik untuk alumni SMK dari perusahaan mitra terpercaya. Update lowongan setiap hari.",
-  keywords: "lowongan kerja, bursa kerja, BKK SMK, karir, pekerjaan SMK, lulusan SMK",
-  openGraph: {
-    title: "Lowongan Pekerjaan | BKK SMK",
-    description: "Temukan lowongan pekerjaan terbaik untuk alumni SMK",
-    type: "website",
-  },
-};
+export default function LowonganPage() {
+  const [initialJobs, setInitialJobs] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-async function getInitialLowongan() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-  
-  try {
-    const res = await fetch(`${baseUrl}/api/lowongan?limit=10&page=1`, {
-      next: { revalidate: 60 },
-      cache: 'no-store'
-    });
-    
-    if (!res.ok) throw new Error('Failed to fetch jobs');
-    const json = await res.json();
-    
-    if (!json.success) {
-      throw new Error(json.message || 'Failed to fetch jobs');
-    }
-    
-    return {
-      data: json.data || [],
-      total: json.pagination?.total || 0,
+  useEffect(() => {
+    const fetchJobs = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch('/api/lowongan?limit=10&page=1');
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const json = await response.json();
+        
+        if (json.success) {
+          setInitialJobs(json.data || []);
+          setTotal(json.pagination?.total || 0);
+        } else {
+          console.error('API error:', json.message);
+        }
+      } catch (error) {
+        console.error('Failed to fetch jobs:', error);
+      } finally {
+        setLoading(false);
+      }
     };
-  } catch (error) {
-    console.error('Failed to fetch jobs:', error);
-    return { data: [], total: 0 };
-  }
-}
 
-export default async function LowonganPage() {
-  const { data: initialJobs, total } = await getInitialLowongan();
+    fetchJobs();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
+        <Navbar />
+        <div className="container mx-auto px-4 py-32 text-center">
+          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+          <p className="text-slate-500">Memuat lowongan pekerjaan...</p>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
@@ -98,9 +104,7 @@ export default async function LowonganPage() {
       
       {/* Main Content */}
       <div className="container mx-auto px-4 py-12 md:py-16" id="lowongan">
-        <Suspense fallback={<JobListSkeleton />}>
-          <LowonganList initialJobs={initialJobs} totalJobs={total} />
-        </Suspense>
+        <LowonganList initialJobs={initialJobs} totalJobs={total} />
       </div>
 
       {/* CTA Section */}
@@ -123,36 +127,6 @@ export default async function LowonganPage() {
       </section>
 
       <Footer />
-    </div>
-  );
-}
-
-function JobListSkeleton() {
-  return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="h-12 bg-white rounded-xl animate-pulse shadow-sm" />
-      <div className="h-4 w-48 bg-slate-200 rounded animate-pulse" />
-      <div className="space-y-4">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="bg-white rounded-2xl p-6 animate-pulse shadow-sm">
-            <div className="flex gap-4">
-              <div className="w-16 h-16 bg-slate-100 rounded-xl" />
-              <div className="flex-1 space-y-3">
-                <div className="flex gap-3">
-                  <div className="h-5 w-20 bg-slate-100 rounded-full" />
-                  <div className="h-5 w-24 bg-slate-100 rounded-full" />
-                </div>
-                <div className="h-6 w-3/4 bg-slate-100 rounded" />
-                <div className="flex gap-4">
-                  <div className="h-4 w-32 bg-slate-100 rounded" />
-                  <div className="h-4 w-28 bg-slate-100 rounded" />
-                  <div className="h-4 w-36 bg-slate-100 rounded" />
-                </div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
