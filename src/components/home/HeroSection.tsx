@@ -2,8 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Sparkles, ArrowRight, Users, Briefcase, Building } from "lucide-react";
+import { motion, Variants } from "framer-motion";
+import { Sparkles, ArrowRight, Building2, Users, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,21 +13,50 @@ interface HeroSectionProps {
   statsData: Array<{
     label: string;
     value: string;
-    icon: any;
+    icon: string;
     color: string;
   }>;
 }
 
-const fadeInUp = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { opacity: 1, y: 0 },
+// Map icon strings to components
+const iconMap = {
+  building2: Building2,
+  users: Users,
+  award: Award,
 };
 
-const staggerContainer = {
+// Animation variants untuk muncul dari bawah
+const fadeInUp: Variants = {
+  hidden: { opacity: 0, y: 50 },
+  visible: { 
+    opacity: 1, 
+    y: 0,
+    transition: {
+      duration: 0.7,
+      ease: [0.25, 0.1, 0.25, 1]
+    }
+  }
+};
+
+const staggerContainer: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.1 },
+    transition: { 
+      staggerChildren: 0.15,
+      delayChildren: 0.2
+    },
+  },
+};
+
+const statsStaggerContainer: Variants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { 
+      staggerChildren: 0.1,
+      delayChildren: 0.5
+    },
   },
 };
 
@@ -36,7 +65,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
 
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden">
-      {/* 🌄 BACKGROUND IMAGE */}
+      {/* BACKGROUND IMAGE */}
       <div className="absolute inset-0 z-0">
         <Image
           src="/hero_career_smk.png"
@@ -44,72 +73,84 @@ export function HeroSection({ statsData }: HeroSectionProps) {
           fill
           priority
           sizes="100vw"
-          quality={75}
-          className="object-cover scale-105"
+          quality={85}
+          className="object-cover"
           onError={(e) => {
             console.error("Hero image failed to load");
             e.currentTarget.style.display = "none";
           }}
         />
 
-        {/* OVERLAY GRADIENT (IMPORTANT FOR READABILITY) */}
-        <div className="absolute inset-0 bg-black/70" />
+        {/* OVERLAY GRADIENT */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black/80" />
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-900/70 to-slate-900/40" />
         <div className="absolute inset-0 bg-grid-white/[0.03] bg-[size:60px_60px]" />
       </div>
 
-      {/* floating glow */}
-      <div className="absolute top-25 right-25 w-100 h-100 bg-primary/30 blur-[120px] rounded-full" />
-      <div className="absolute bottom-39 left-30 w-100 h-100 bg-blue-500/20 blur-[120px] rounded-full" />
+      {/* floating glow - optimized for mobile */}
+      <div className="absolute top-1/4 -right-1/4 w-96 h-96 bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-1/3 -left-1/4 w-96 h-96 bg-blue-500/20 blur-[120px] rounded-full pointer-events-none" />
 
       {/* CONTENT */}
-      <div className="container mx-auto px-6 relative z-10">
+      <div className="container mx-auto px-4 sm:px-6 relative z-10">
         <motion.div
           initial="hidden"
           animate="visible"
-          variants={fadeInUp}
-          transition={{ duration: 0.8 }}
-          className="max-w-4xl"
+          variants={staggerContainer}
+          className="max-w-4xl mx-auto text-center lg:text-left"
         >
           {/* badge */}
-          <Badge className="mb-6 px-5 py-2 bg-white/10 text-white border border-white/20 backdrop-blur-xl rounded-full">
-            <Sparkles className="w-4 h-4 mr-2 text-yellow-300" />
-            Platform Karir SMK Modern
-          </Badge>
+          <motion.div variants={fadeInUp}>
+            <Badge className="mb-6 px-5 py-2 bg-white/10 text-white border border-white/20 backdrop-blur-xl rounded-full">
+              <Sparkles className="w-4 h-4 mr-2 text-yellow-300" />
+              <span className="text-sm">Platform Karir SMK Modern</span>
+            </Badge>
+          </motion.div>
 
           {/* title */}
-          <h1 className="text-5xl md:text-7xl font-black text-white leading-tight">
+          <motion.h1 
+            variants={fadeInUp}
+            className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white leading-tight"
+          >
             Bangun Karir{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-blue-400">
               Masa Depan
             </span>{" "}
             Lebih Cepat
-          </h1>
+          </motion.h1>
 
           {/* subtitle */}
-          <p className="mt-6 text-lg text-slate-200 max-w-2xl leading-relaxed">
+          <motion.p 
+            variants={fadeInUp}
+            className="mt-6 text-base sm:text-lg text-slate-200 max-w-2xl mx-auto lg:mx-0 leading-relaxed"
+          >
             Platform BKK SMK yang menghubungkan siswa, alumni, dan perusahaan
             dalam satu ekosistem karir digital modern.
-          </p>
+          </motion.p>
 
           {/* buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 mt-10">
+          <motion.div 
+            variants={fadeInUp}
+            className="flex flex-col sm:flex-row gap-4 mt-10 justify-center lg:justify-start"
+          >
             {!user ? (
               <>
                 <Button
                   size="lg"
-                  className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition"
+                  className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition-all duration-300 shadow-lg hover:shadow-xl"
+                  
                 >
                   <Link href="/login" className="flex items-center gap-2">
                     Masuk
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                   </Link>
                 </Button>
 
                 <Button
                   size="lg"
                   variant="outline"
-                  className="h-14 px-8 rounded-2xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                  className="h-14 px-8 rounded-2xl bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 hover:scale-105 transition-all duration-300"
+                  
                 >
                   <Link href="/register">Daftar Gratis</Link>
                 </Button>
@@ -118,7 +159,8 @@ export function HeroSection({ statsData }: HeroSectionProps) {
               <>
                 <Button
                   size="lg"
-                  className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition"
+                  className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition-all duration-300"
+                  
                 >
                   <Link href="/dashboard">Dashboard</Link>
                 </Button>
@@ -126,39 +168,44 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="h-14 px-8 rounded-2xl bg-white/10 border-white/20 text-white hover:bg-white/20"
+                  className="h-14 px-8 rounded-2xl bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 hover:scale-105 transition-all duration-300"
+                  
                 >
                   <Link href="/lowongan">Cari Lowongan</Link>
                 </Button>
               </>
             )}
-          </div>
+          </motion.div>
 
-          {/* stats */}
+          {/* stats - dengan icon yang tampil dan animasi dari bawah */}
           <motion.div
-            className="grid grid-cols-3 gap-6 mt-16 pt-8 border-t border-white/10"
-            variants={staggerContainer}
+            className="grid grid-cols-3 gap-4 sm:gap-6 mt-16 pt-8 border-t border-white/10"
+            variants={statsStaggerContainer}
             initial="hidden"
             animate="visible"
           >
             {statsData && statsData.map((stat, i) => {
-              const IconComponent = stat.icon;
+              const IconComponent = iconMap[stat.icon as keyof typeof iconMap];
               return (
                 <motion.div
                   key={i}
                   variants={fadeInUp}
-                  className="text-center md:text-left"
+                  className="text-center"
                 >
-                  <div className="flex items-center justify-center md:justify-start gap-2">
-                    {IconComponent && (
-                      <IconComponent className={`w-5 h-5 ${stat.color}`} />
-                    )}
-                    <div className="text-2xl md:text-3xl font-black text-white">
-                      {stat.value}
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="p-2 rounded-xl bg-white/10 backdrop-blur-sm">
+                      {IconComponent && (
+                        <IconComponent className={`w-5 h-5 sm:w-6 sm:h-6 ${stat.color}`} />
+                      )}
                     </div>
-                  </div>
-                  <div className="text-xs text-slate-300 uppercase tracking-wider mt-1">
-                    {stat.label}
+                    <div>
+                      <div className="text-xl sm:text-2xl md:text-3xl font-black text-white">
+                        {stat.value}
+                      </div>
+                      <div className="text-xs sm:text-sm text-slate-300 uppercase tracking-wider mt-1 font-medium">
+                        {stat.label}
+                      </div>
+                    </div>
                   </div>
                 </motion.div>
               );

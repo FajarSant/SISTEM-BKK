@@ -1,18 +1,22 @@
-import { Suspense } from "react";
+import { Suspense, lazy, useMemo } from "react";
 import Navbar from "@/components/Navbar";
 import { HeroSection } from "@/components/home/HeroSection";
 import { PartnersSection } from "@/components/home/PartnersSection";
 import { TestimonialsSection } from "@/components/home/TestimonialsSection";
 import { HowItWorksSection } from "@/components/home/HowItWorksSection";
-import { RecentJobsSection } from "@/components/home/RecentJobsSection";
 import { CTASection } from "@/components/home/CTASection";
 import { Footer } from "@/components/home/Footer";
 
+// Lazy load RecentJobsSection for better performance
+const RecentJobsSection = lazy(() => 
+  import("@/components/home/RecentJobsSection").then(mod => ({ default: mod.RecentJobsSection }))
+);
 
+// Type definitions
 type StatItem = {
   label: string;
   value: string;
-  icon: "building" | "users" | "award";
+  icon: "building2" | "users" | "award";
   color: string;
 };
 
@@ -33,25 +37,25 @@ type TestimonialItem = {
   type: "company" | "alumni";
 };
 
-
+// Static data with proper typing
 const statsData: StatItem[] = [
   {
     label: "Mitra Aktif",
     value: "500+",
-    icon: "building",
-    color: "text-blue-600",
+    icon: "building2",
+    color: "text-blue-600 dark:text-blue-400",
   },
   {
     label: "Siswa Terserap",
     value: "12K+",
     icon: "users",
-    color: "text-green-600",
+    color: "text-green-600 dark:text-green-400",
   },
   {
     label: "Kepuasan",
     value: "98%",
     icon: "award",
-    color: "text-purple-600",
+    color: "text-purple-600 dark:text-purple-400",
   },
 ];
 
@@ -92,8 +96,7 @@ const testimonials: TestimonialItem[] = [
     name: "Bpk. Heru Prasetyo",
     role: "HR Manager",
     company: "PT. Manufaktur Indonesia",
-    quote:
-      "BKK SMK memberikan kemudahan yang luar biasa dalam mencari kandidat lulusan terbaik.",
+    quote: "BKK SMK memberikan kemudahan yang luar biasa dalam mencari kandidat lulusan terbaik.",
     rating: 5,
     image: "HP",
     type: "company",
@@ -103,8 +106,7 @@ const testimonials: TestimonialItem[] = [
     name: "Siti Nurhaliza",
     role: "Junior Web Developer",
     company: "PT. Tech Indonesia",
-    quote:
-      "Saya berhasil mendapatkan pekerjaan di bidang impian hanya satu bulan setelah lulus.",
+    quote: "Saya berhasil mendapatkan pekerjaan di bidang impian hanya satu bulan setelah lulus.",
     rating: 5,
     image: "SN",
     type: "alumni",
@@ -112,37 +114,40 @@ const testimonials: TestimonialItem[] = [
 ];
 
 /* =========================
-   PAGE
+   PAGE WITH OPTIMIZATIONS
 ========================= */
 
 export default function Home() {
+  // Memoize static data to prevent unnecessary re-renders
+  const memoizedStats = useMemo(() => statsData, []);
+  const memoizedPartners = useMemo(() => partners, []);
+  const memoizedTestimonials = useMemo(() => testimonials, []);
+  const memoizedSteps = useMemo(() => steps, []);
+
   return (
-    <div className="min-h-screen bg-linear-to-b from-slate-50 via-white to-slate-50 font-sans">
-      
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 font-sans">
       <Navbar />
 
       <main className="flex-1">
-
-        {/* HERO */}
-        <HeroSection statsData={statsData} />
+        {/* HERO - with priority loading */}
+        <HeroSection statsData={memoizedStats} />
 
         {/* PARTNERS */}
-        <PartnersSection partners={partners} />
+        <PartnersSection partners={memoizedPartners} />
 
         {/* TESTIMONIALS */}
-        <TestimonialsSection testimonials={testimonials} />
+        <TestimonialsSection testimonials={memoizedTestimonials} />
 
         {/* HOW IT WORKS */}
-        <HowItWorksSection steps={steps} />
+        <HowItWorksSection steps={memoizedSteps} />
 
-        {/* RECENT JOBS */}
+        {/* RECENT JOBS - Lazy loaded with improved fallback */}
         <Suspense fallback={<RecentJobsSkeleton />}>
           <RecentJobsSection />
         </Suspense>
 
         {/* CTA */}
         <CTASection />
-
       </main>
 
       <Footer />
@@ -151,37 +156,43 @@ export default function Home() {
 }
 
 /* =========================
-   SKELETON
+   OPTIMIZED SKELETON
 ========================= */
 
 function RecentJobsSkeleton() {
   return (
-    <section className="py-24 bg-linear-to-b from-white to-slate-50">
-      <div className="container mx-auto px-6">
-
-        <div className="space-y-4 mb-12">
-          <div className="h-4 w-24 bg-slate-200 rounded animate-pulse" />
-          <div className="h-8 w-64 bg-slate-200 rounded animate-pulse" />
-          <div className="h-4 w-48 bg-slate-200 rounded animate-pulse" />
+    <section className="py-24 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-950">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header skeleton */}
+        <div className="space-y-4 mb-12 max-w-2xl mx-auto lg:mx-0 text-center lg:text-left">
+          <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded-full animate-pulse mx-auto lg:mx-0" />
+          <div className="h-8 w-64 bg-slate-200 dark:bg-slate-700 rounded-lg animate-pulse mx-auto lg:mx-0" />
+          <div className="h-4 w-48 bg-slate-200 dark:bg-slate-700 rounded animate-pulse mx-auto lg:mx-0" />
         </div>
 
+        {/* Cards skeleton */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3].map((i) => (
+          {Array.from({ length: 6 }, (_, i) => (
             <div
               key={i}
-              className="bg-white rounded-2xl border border-slate-100 p-6 animate-pulse"
+              className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-6 animate-pulse"
             >
               <div className="flex justify-between items-start mb-4">
-                <div className="w-12 h-12 bg-slate-200 rounded-xl" />
-                <div className="h-6 w-20 bg-slate-200 rounded-full" />
+                <div className="w-12 h-12 bg-slate-200 dark:bg-slate-700 rounded-xl" />
+                <div className="h-6 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
               </div>
-              <div className="h-6 bg-slate-200 rounded w-3/4 mb-3" />
-              <div className="h-4 bg-slate-200 rounded w-1/2 mb-2" />
-              <div className="h-4 bg-slate-200 rounded w-2/3" />
+              <div className="space-y-3">
+                <div className="h-6 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
+                <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
+                <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-2/3" />
+                <div className="flex gap-2 mt-4">
+                  <div className="h-8 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
+                  <div className="h-8 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
+                </div>
+              </div>
             </div>
           ))}
         </div>
-
       </div>
     </section>
   );
