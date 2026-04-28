@@ -55,14 +55,22 @@ function calculateRemainingDays(endDate: string | null): { sisaHari: number | nu
   const sisaHari = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   const isExpired = sisaHari < 0;
   
-  return { sisaHari, isExpired };
+  return { sisaHari: sisaHari >= 0 ? sisaHari : null, isExpired };
 }
 
 // Helper format perusahaan dari data Supabase
 function formatPerusahaan(data: unknown): PerusahaanResponse | null {
   if (!data) return null;
   
-  const perusahaan = data as Record<string, unknown>;
+  // Jika data adalah array, ambil yang pertama
+  let perusahaanData = data;
+  if (Array.isArray(perusahaanData) && perusahaanData.length > 0) {
+    perusahaanData = perusahaanData[0];
+  }
+  
+  if (!perusahaanData || typeof perusahaanData !== 'object') return null;
+  
+  const perusahaan = perusahaanData as Record<string, unknown>;
   
   return {
     id: String(perusahaan.id || ''),
@@ -82,16 +90,12 @@ function formatLowongan(data: Record<string, unknown>): LowonganResponse {
     data.tanggal_berakhir ? String(data.tanggal_berakhir) : null
   );
   
-  // Handle perusahaan (bisa array atau object)
+  // Handle perusahaan dengan lebih baik
   let perusahaanData = null;
   const perusahaan = data.perusahaan;
   
   if (perusahaan) {
-    if (Array.isArray(perusahaan) && perusahaan.length > 0) {
-      perusahaanData = formatPerusahaan(perusahaan[0]);
-    } else if (!Array.isArray(perusahaan)) {
-      perusahaanData = formatPerusahaan(perusahaan);
-    }
+    perusahaanData = formatPerusahaan(perusahaan);
   }
   
   return {
@@ -150,7 +154,7 @@ export async function GET(
 
     const supabase = await createClient();
 
-    // Query dengan join ke perusahaan - ambil semua data perusahaan
+    // Query dengan join ke perusahaan - gunakan single() untuk hasil tunggal
     const { data, error } = await supabase
       .from('lowongan')
       .select(`
@@ -179,10 +183,19 @@ export async function GET(
         )
       `)
       .eq('id', id)
-      .maybeSingle();
+      .single();
 
     if (error) {
       console.error('[API] Supabase error:', error);
+      
+      // Jika error karena tidak ditemukan
+      if (error.code === 'PGRST116') {
+        return NextResponse.json(
+          { success: false, message: 'Lowongan tidak ditemukan' },
+          { status: 404 }
+        );
+      }
+      
       return NextResponse.json(
         { 
           success: false, 
@@ -204,11 +217,16 @@ export async function GET(
       );
     }
 
+    // Log untuk debugging
+    console.log('[API] Raw data perusahaan:', data.perusahaan);
+    console.log('[API] Isi perusahaan:', JSON.stringify(data.perusahaan, null, 2));
+
     // Format response dengan tipe yang jelas
-    const formattedData = formatLowongan(data as Record<string, unknown>);
+    const formattedData = formatLowongan(data as unknown as Record<string, unknown>);
 
     const executionTime = Date.now() - startTime;
     console.log(`[API] GET /api/lowongan/${id} completed in ${executionTime}ms`);
+    console.log('[API] Formatted perusahaan:', formattedData.perusahaan);
 
     // Return response dengan data perusahaan lengkap
     return NextResponse.json({

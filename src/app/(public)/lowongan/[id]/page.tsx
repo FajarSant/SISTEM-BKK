@@ -14,6 +14,7 @@ import {
   Mail,
   Globe,
   ArrowLeft,
+  RefreshCw,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
@@ -54,22 +55,38 @@ interface LowonganDetail {
   perusahaan?: Perusahaan | null;
 }
 
-// Fetch job detail di server
+// Fetch job detail di server dengan error handling lebih baik
 async function getLowonganDetail(id: string): Promise<LowonganDetail | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
   try {
     const res = await fetch(`${baseUrl}/api/lowongan/${id}`, {
       next: { revalidate: 60 },
+      headers: {
+        "Content-Type": "application/json",
+      },
     });
+
+    // Cek apakah response adalah JSON
+    const contentType = res.headers.get("content-type");
+    if (!contentType || !contentType.includes("application/json")) {
+      console.error("API returned non-JSON response:", await res.text());
+      return null;
+    }
 
     if (!res.ok) {
       if (res.status === 404) return null;
-      throw new Error("Failed to fetch job detail");
+      throw new Error(`HTTP error! status: ${res.status}`);
     }
 
     const json = await res.json();
-    return json.success ? json.data : null;
+    
+    if (!json.success) {
+      console.error("API error:", json.message);
+      return null;
+    }
+    
+    return json.data;
   } catch (error) {
     console.error("Failed to fetch job detail:", error);
     return null;
@@ -172,6 +189,37 @@ function DetailSkeleton() {
   );
 }
 
+// Error Component
+function ErrorState({ message }: { message: string }) {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
+      <Navbar />
+      <main className="container mx-auto px-4 py-8 max-w-6xl">
+        <Card className="rounded-2xl border shadow-sm p-12 text-center">
+          <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">
+            Gagal Memuat Lowongan
+          </h2>
+          <p className="text-slate-500 mb-6">{message}</p>
+          <div className="flex gap-4 justify-center">
+            <Link href="/lowongan">
+              <Button variant="outline" className="gap-2">
+                <ArrowLeft className="w-4 h-4" />
+                Kembali ke Daftar
+              </Button>
+            </Link>
+            <Button onClick={() => window.location.reload()} className="gap-2">
+              <RefreshCw className="w-4 h-4" />
+              Coba Lagi
+            </Button>
+          </div>
+        </Card>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
 // Main Page Component
 interface PageProps {
   params: Promise<{
@@ -181,7 +229,27 @@ interface PageProps {
 
 export default async function LowonganDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const lowongan = await getLowonganDetail(id);
+  
+  if (!id) {
+    notFound();
+  }
+
+  let lowongan: LowonganDetail | null = null;
+  let errorMessage: string | null = null;
+
+  try {
+    lowongan = await getLowonganDetail(id);
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : "Terjadi kesalahan";
+  }
+
+  if (!lowongan && !errorMessage) {
+    notFound();
+  }
+
+  if (!lowongan && errorMessage) {
+    return <ErrorState message={errorMessage} />;
+  }
 
   if (!lowongan) {
     notFound();
@@ -310,6 +378,7 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                 </div>
               </div>
             </Card>
+
             {/* Job Info Card */}
             <Card className="rounded-2xl border shadow-sm overflow-hidden">
               <div className="p-6 space-y-4">
@@ -375,16 +444,15 @@ export default async function LowonganDetailPage({ params }: PageProps) {
               </div>
             </Card>
 
+            {/* Company Info */}
             {lowongan.perusahaan && (
               <Card className="rounded-2xl border shadow-sm overflow-hidden">
                 <div className="p-6 space-y-4">
-                  {/* Header */}
                   <h3 className="font-bold text-slate-900 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-blue-600" />
                     Tentang Perusahaan
                   </h3>
 
-                  {/* Logo / Initial */}
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl flex items-center justify-center font-bold text-blue-600 text-lg">
                       {lowongan.perusahaan.nama
@@ -404,14 +472,12 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                     </div>
                   </div>
 
-                  {/* Deskripsi Perusahaan */}
                   {lowongan.perusahaan.deskripsi && (
                     <p className="text-sm text-slate-600 line-clamp-3">
                       {lowongan.perusahaan.deskripsi}
                     </p>
                   )}
 
-                  {/* Kontak Perusahaan */}
                   <div className="space-y-2 text-sm">
                     {lowongan.perusahaan.telepon && (
                       <div className="flex items-center gap-2 text-slate-600">
@@ -440,7 +506,6 @@ export default async function LowonganDetailPage({ params }: PageProps) {
                     )}
                   </div>
 
-                  {/* Tombol Aksi */}
                   <div className="flex gap-3">
                     {lowongan.perusahaan.website && (
                       <a
