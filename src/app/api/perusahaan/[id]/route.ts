@@ -217,7 +217,6 @@ export async function GET(
     };
 
     const executionTime = Date.now() - startTime;
-    console.log(`[API] GET /api/perusahaan/${id} completed in ${executionTime}ms`);
 
     return NextResponse.json({
       success: true,

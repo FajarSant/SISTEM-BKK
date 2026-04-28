@@ -1,10 +1,11 @@
 // app/api/lowongan/route.ts
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 
 // Helper validasi UUID
 function isValidUUID(uuid: string): boolean {
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const uuidRegex =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   return uuidRegex.test(uuid);
 }
 
@@ -19,7 +20,7 @@ function formatGaji(min: number | null, max: number | null): string {
   if (max) {
     return `Hingga Rp ${max.toLocaleString()}`;
   }
-  return 'Gaji dinegosiasikan';
+  return "Gaji dinegosiasikan";
 }
 
 // ============================================
@@ -27,40 +28,32 @@ function formatGaji(min: number | null, max: number | null): string {
 // ============================================
 export async function GET(req: NextRequest) {
   const startTime = Date.now();
-  
+
   try {
     const { searchParams } = new URL(req.url);
-    
+
     // Parse parameters with defaults
-    const limit = Math.min(parseInt(searchParams.get('limit') || '10'), 50); // Max 50 items
-    const page = Math.max(parseInt(searchParams.get('page') || '1'), 1);
-    
+    const limit = Math.min(parseInt(searchParams.get("limit") || "10"), 50); // Max 50 items
+    const page = Math.max(parseInt(searchParams.get("page") || "1"), 1);
+
     // Filter parameters - SUPPORT BOTH PARAMETER NAMES for compatibility
-    const tipePekerjaan = searchParams.get('tipe_pekerjaan') || searchParams.get('jenis') || searchParams.get('tipe');
-    const search = searchParams.get('search') || searchParams.get('keyword');
-    const lokasi = searchParams.get('lokasi');
-    const perusahaan_id = searchParams.get('perusahaan_id');
-    const include_inactive = searchParams.get('include_inactive') === 'true';
-    const include_expired = searchParams.get('include_expired') === 'true';
+    const tipePekerjaan =
+      searchParams.get("tipe_pekerjaan") ||
+      searchParams.get("jenis") ||
+      searchParams.get("tipe");
+    const search = searchParams.get("search") || searchParams.get("keyword");
+    const lokasi = searchParams.get("lokasi");
+    const perusahaan_id = searchParams.get("perusahaan_id");
+    const include_inactive = searchParams.get("include_inactive") === "true";
+    const include_expired = searchParams.get("include_expired") === "true";
 
     // Log request for debugging
-    console.log('[API] GET /api/lowongan', {
-      page,
-      limit,
-      tipePekerjaan,
-      search,
-      lokasi,
-      perusahaan_id,
-      include_inactive,
-      include_expired
-    });
 
     const supabase = await createClient();
 
     // Build query
-    let query = supabase
-      .from('lowongan')
-      .select(`
+    let query = supabase.from("lowongan").select(
+      `
         id,
         perusahaan_id,
         judul,
@@ -84,53 +77,54 @@ export async function GET(req: NextRequest) {
           website,
           deskripsi
         )
-      `, { count: 'exact' });
+      `,
+      { count: "exact" },
+    );
 
     // 1. Filter is_active (default hanya yang aktif)
     if (!include_inactive) {
-      query = query.eq('is_active', true);
+      query = query.eq("is_active", true);
     }
 
     // 2. Filter tanggal expired (default exclude expired)
     if (!include_expired) {
-      const today = new Date().toISOString().split('T')[0];
-      query = query.or(`tanggal_berakhir.is.null,tanggal_berakhir.gte.${today}`);
+      const today = new Date().toISOString().split("T")[0];
+      query = query.or(
+        `tanggal_berakhir.is.null,tanggal_berakhir.gte.${today}`,
+      );
     }
 
     // 3. Filter tipe pekerjaan (CRITICAL FOR FILTERING)
-    if (tipePekerjaan && tipePekerjaan !== 'all' && tipePekerjaan !== '') {
-      console.log(`[API] Applying tipe_pekerjaan filter: ${tipePekerjaan}`);
-      query = query.eq('tipe_pekerjaan', tipePekerjaan.toUpperCase());
+    if (tipePekerjaan && tipePekerjaan !== "all" && tipePekerjaan !== "") {
+      query = query.eq("tipe_pekerjaan", tipePekerjaan.toUpperCase());
     }
 
     // 4. Filter lokasi
-    if (lokasi && lokasi !== '') {
-      console.log(`[API] Applying lokasi filter: ${lokasi}`);
-      query = query.ilike('lokasi', `%${lokasi}%`);
+    if (lokasi && lokasi !== "") {
+      query = query.ilike("lokasi", `%${lokasi}%`);
     }
 
     // 5. Filter perusahaan
     if (perusahaan_id) {
       if (!isValidUUID(perusahaan_id)) {
         return NextResponse.json(
-          { success: false, message: 'Format perusahaan_id tidak valid' },
-          { status: 400 }
+          { success: false, message: "Format perusahaan_id tidak valid" },
+          { status: 400 },
         );
       }
-      query = query.eq('perusahaan_id', perusahaan_id);
+      query = query.eq("perusahaan_id", perusahaan_id);
     }
 
     // 6. Filter pencarian
-    if (search && search !== '') {
-      console.log(`[API] Applying search filter: ${search}`);
+    if (search && search !== "") {
       query = query.or(`judul.ilike.%${search}%,deskripsi.ilike.%${search}%`);
     }
 
     // Get total count first
     const { count: totalCount, error: countError } = await query;
-    
+
     if (countError) {
-      console.error('[API] Count error:', countError);
+      console.error("[API] Count error:", countError);
     }
 
     // Apply pagination
@@ -139,20 +133,20 @@ export async function GET(req: NextRequest) {
     query = query.range(from, to);
 
     // Sorting
-    query = query.order('dibuat_pada', { ascending: false });
+    query = query.order("dibuat_pada", { ascending: false });
 
     // Execute query
     const { data, error } = await query;
 
     if (error) {
-      console.error('[API] Query error:', error);
+      console.error("[API] Query error:", error);
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'Gagal mengambil data lowongan', 
-          error: error.message 
+        {
+          success: false,
+          message: "Gagal mengambil data lowongan",
+          error: error.message,
         },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -182,13 +176,15 @@ export async function GET(req: NextRequest) {
       return {
         id: item.id,
         judul: item.judul,
-        deskripsi_singkat: item.deskripsi?.substring(0, 150) + (item.deskripsi?.length > 150 ? '...' : ''),
+        deskripsi_singkat:
+          item.deskripsi?.substring(0, 150) +
+          (item.deskripsi?.length > 150 ? "..." : ""),
         perusahaan: {
           id: perusahaanData?.id,
-          nama: perusahaanData?.nama || 'Perusahaan',
-          logo: perusahaanData?.logo || null
+          nama: perusahaanData?.nama || "Perusahaan",
+          logo: perusahaanData?.logo || null,
         },
-        lokasi: item.lokasi || 'Lokasi tidak disebutkan',
+        lokasi: item.lokasi || "Lokasi tidak disebutkan",
         gaji: formatGaji(item.gaji_minimal, item.gaji_maksimal),
         gaji_minimal: item.gaji_minimal,
         gaji_maksimal: item.gaji_maksimal,
@@ -197,39 +193,37 @@ export async function GET(req: NextRequest) {
         sisa_hari: sisaHari,
         is_expired: isExpired,
         is_active: item.is_active,
-        dibuat_pada: item.dibuat_pada
+        dibuat_pada: item.dibuat_pada,
       };
     });
 
     const executionTime = Date.now() - startTime;
-    console.log(`[API] GET /api/lowongan completed in ${executionTime}ms, returned ${items?.length || 0} items`);
 
     return NextResponse.json({
       success: true,
-      message: 'Berhasil mengambil data lowongan',
+      message: "Berhasil mengambil data lowongan",
       data: items || [],
       pagination: {
         page,
         limit,
         total: totalCount || 0,
-        total_pages: Math.ceil((totalCount || 0) / limit)
+        total_pages: Math.ceil((totalCount || 0) / limit),
       },
       filters: {
         tipe_pekerjaan: tipePekerjaan || null,
         search: search || null,
-        lokasi: lokasi || null
-      }
-    });
-
-  } catch (error) {
-    console.error('[API] Unexpected error:', error);
-    return NextResponse.json(
-      { 
-        success: false, 
-        message: 'Terjadi kesalahan pada server', 
-        error: String(error) 
+        lokasi: lokasi || null,
       },
-      { status: 500 }
+    });
+  } catch (error) {
+    console.error("[API] Unexpected error:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
+      },
+      { status: 500 },
     );
   }
 }
@@ -242,38 +236,54 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     // Validasi required fields
-    const required = ['perusahaan_id', 'judul', 'deskripsi', 'tipe_pekerjaan'];
-    const missing = required.filter(f => !body[f]);
-    
+    const required = ["perusahaan_id", "judul", "deskripsi", "tipe_pekerjaan"];
+    const missing = required.filter((f) => !body[f]);
+
     if (missing.length > 0) {
       return NextResponse.json(
-        { success: false, message: `Field wajib diisi: ${missing.join(', ')}` },
-        { status: 400 }
+        { success: false, message: `Field wajib diisi: ${missing.join(", ")}` },
+        { status: 400 },
       );
     }
 
     // Validasi UUID perusahaan
     if (!isValidUUID(body.perusahaan_id)) {
       return NextResponse.json(
-        { success: false, message: 'Format perusahaan_id tidak valid' },
-        { status: 400 }
+        { success: false, message: "Format perusahaan_id tidak valid" },
+        { status: 400 },
       );
     }
 
     // Validasi tipe pekerjaan
-    const validTipe = ['FULLTIME', 'PARTTIME', 'MAGANG', 'FREELANCE', 'KONTRAK'];
+    const validTipe = [
+      "FULLTIME",
+      "PARTTIME",
+      "MAGANG",
+      "FREELANCE",
+      "KONTRAK",
+    ];
     if (!validTipe.includes(body.tipe_pekerjaan.toUpperCase())) {
       return NextResponse.json(
-        { success: false, message: `Tipe pekerjaan tidak valid. Pilih: ${validTipe.join(', ')}` },
-        { status: 400 }
+        {
+          success: false,
+          message: `Tipe pekerjaan tidak valid. Pilih: ${validTipe.join(", ")}`,
+        },
+        { status: 400 },
       );
     }
 
     // Validasi gaji
-    if (body.gaji_minimal && body.gaji_maksimal && body.gaji_minimal > body.gaji_maksimal) {
+    if (
+      body.gaji_minimal &&
+      body.gaji_maksimal &&
+      body.gaji_minimal > body.gaji_maksimal
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Gaji minimal tidak boleh lebih besar dari gaji maksimal' },
-        { status: 400 }
+        {
+          success: false,
+          message: "Gaji minimal tidak boleh lebih besar dari gaji maksimal",
+        },
+        { status: 400 },
       );
     }
 
@@ -281,21 +291,21 @@ export async function POST(req: NextRequest) {
 
     // Cek apakah perusahaan ada
     const { data: perusahaan, error: perusahaanError } = await supabase
-      .from('perusahaan')
-      .select('id, nama')
-      .eq('id', body.perusahaan_id)
+      .from("perusahaan")
+      .select("id, nama")
+      .eq("id", body.perusahaan_id)
       .single();
 
     if (perusahaanError || !perusahaan) {
       return NextResponse.json(
-        { success: false, message: 'Perusahaan tidak ditemukan' },
-        { status: 404 }
+        { success: false, message: "Perusahaan tidak ditemukan" },
+        { status: 404 },
       );
     }
 
     // Insert lowongan
     const { data, error } = await supabase
-      .from('lowongan')
+      .from("lowongan")
       .insert({
         perusahaan_id: body.perusahaan_id,
         judul: body.judul,
@@ -306,34 +316,44 @@ export async function POST(req: NextRequest) {
         gaji_maksimal: body.gaji_maksimal || null,
         tipe_pekerjaan: body.tipe_pekerjaan.toUpperCase(),
         tanggal_berakhir: body.tanggal_berakhir || null,
-        is_active: body.is_active !== undefined ? body.is_active : true
+        is_active: body.is_active !== undefined ? body.is_active : true,
       })
       .select()
       .single();
 
     if (error) {
-      console.error('[API] Insert error:', error);
+      console.error("[API] Insert error:", error);
       return NextResponse.json(
-        { success: false, message: 'Gagal membuat lowongan', error: error.message },
-        { status: 500 }
+        {
+          success: false,
+          message: "Gagal membuat lowongan",
+          error: error.message,
+        },
+        { status: 500 },
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      message: 'Lowongan berhasil dibuat',
-      data: {
-        id: data.id,
-        judul: data.judul,
-        perusahaan: perusahaan.nama
-      }
-    }, { status: 201 });
-
-  } catch (error) {
-    console.error('[API] POST error:', error);
     return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
-      { status: 500 }
+      {
+        success: true,
+        message: "Lowongan berhasil dibuat",
+        data: {
+          id: data.id,
+          judul: data.judul,
+          perusahaan: perusahaan.nama,
+        },
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error("[API] POST error:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
+      },
+      { status: 500 },
     );
   }
 }
@@ -344,19 +364,19 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id');
-    
+    const id = searchParams.get("id");
+
     if (!id) {
       return NextResponse.json(
-        { success: false, message: 'ID lowongan diperlukan' },
-        { status: 400 }
+        { success: false, message: "ID lowongan diperlukan" },
+        { status: 400 },
       );
     }
 
     if (!isValidUUID(id)) {
       return NextResponse.json(
-        { success: false, message: 'Format ID lowongan tidak valid' },
-        { status: 400 }
+        { success: false, message: "Format ID lowongan tidak valid" },
+        { status: 400 },
       );
     }
 
@@ -365,25 +385,31 @@ export async function PUT(req: NextRequest) {
 
     // Cek apakah lowongan ada
     const { data: existing, error: checkError } = await supabase
-      .from('lowongan')
-      .select('id')
-      .eq('id', id)
+      .from("lowongan")
+      .select("id")
+      .eq("id", id)
       .single();
 
     if (checkError || !existing) {
       return NextResponse.json(
-        { success: false, message: 'Lowongan tidak ditemukan' },
-        { status: 404 }
+        { success: false, message: "Lowongan tidak ditemukan" },
+        { status: 404 },
       );
     }
 
     // Update tipe pekerjaan jika ada
     if (body.tipe_pekerjaan) {
-      const validTipe = ['FULLTIME', 'PARTTIME', 'MAGANG', 'FREELANCE', 'KONTRAK'];
+      const validTipe = [
+        "FULLTIME",
+        "PARTTIME",
+        "MAGANG",
+        "FREELANCE",
+        "KONTRAK",
+      ];
       if (!validTipe.includes(body.tipe_pekerjaan.toUpperCase())) {
         return NextResponse.json(
-          { success: false, message: 'Tipe pekerjaan tidak valid' },
-          { status: 400 }
+          { success: false, message: "Tipe pekerjaan tidak valid" },
+          { status: 400 },
         );
       }
       body.tipe_pekerjaan = body.tipe_pekerjaan.toUpperCase();
@@ -391,38 +417,45 @@ export async function PUT(req: NextRequest) {
 
     // Update lowongan
     const { data, error } = await supabase
-      .from('lowongan')
+      .from("lowongan")
       .update({
         ...body,
-        diperbarui_pada: new Date().toISOString()
+        diperbarui_pada: new Date().toISOString(),
       })
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
     if (error) {
-      console.error('[API] Update error:', error);
+      console.error("[API] Update error:", error);
       return NextResponse.json(
-        { success: false, message: 'Gagal mengupdate lowongan', error: error.message },
-        { status: 500 }
+        {
+          success: false,
+          message: "Gagal mengupdate lowongan",
+          error: error.message,
+        },
+        { status: 500 },
       );
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Lowongan berhasil diupdate',
+      message: "Lowongan berhasil diupdate",
       data: {
         id: data.id,
         judul: data.judul,
-        updated_at: data.diperbarui_pada
-      }
+        updated_at: data.diperbarui_pada,
+      },
     });
-
   } catch (error) {
-    console.error('[API] PUT error:', error);
+    console.error("[API] PUT error:", error);
     return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
-      { status: 500 }
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
+      },
+      { status: 500 },
     );
   }
 }
@@ -433,19 +466,19 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id');
-    
+    const id = searchParams.get("id");
+
     if (!id) {
       return NextResponse.json(
-        { success: false, message: 'ID lowongan diperlukan' },
-        { status: 400 }
+        { success: false, message: "ID lowongan diperlukan" },
+        { status: 400 },
       );
     }
 
     if (!isValidUUID(id)) {
       return NextResponse.json(
-        { success: false, message: 'Format ID lowongan tidak valid' },
-        { status: 400 }
+        { success: false, message: "Format ID lowongan tidak valid" },
+        { status: 400 },
       );
     }
 
@@ -453,42 +486,46 @@ export async function DELETE(req: NextRequest) {
 
     // Cek apakah lowongan ada
     const { data: existing, error: checkError } = await supabase
-      .from('lowongan')
-      .select('id, judul')
-      .eq('id', id)
+      .from("lowongan")
+      .select("id, judul")
+      .eq("id", id)
       .single();
 
     if (checkError || !existing) {
       return NextResponse.json(
-        { success: false, message: 'Lowongan tidak ditemukan' },
-        { status: 404 }
+        { success: false, message: "Lowongan tidak ditemukan" },
+        { status: 404 },
       );
     }
 
     // Delete lowongan
-    const { error } = await supabase
-      .from('lowongan')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.from("lowongan").delete().eq("id", id);
 
     if (error) {
-      console.error('[API] Delete error:', error);
+      console.error("[API] Delete error:", error);
       return NextResponse.json(
-        { success: false, message: 'Gagal menghapus lowongan', error: error.message },
-        { status: 500 }
+        {
+          success: false,
+          message: "Gagal menghapus lowongan",
+          error: error.message,
+        },
+        { status: 500 },
       );
     }
 
     return NextResponse.json({
       success: true,
-      message: `Lowongan "${existing.judul}" berhasil dihapus`
+      message: `Lowongan "${existing.judul}" berhasil dihapus`,
     });
-
   } catch (error) {
-    console.error('[API] DELETE error:', error);
+    console.error("[API] DELETE error:", error);
     return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
-      { status: 500 }
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
+      },
+      { status: 500 },
     );
   }
 }
@@ -499,20 +536,20 @@ export async function DELETE(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get('id');
-    const action = searchParams.get('action');
-    
+    const id = searchParams.get("id");
+    const action = searchParams.get("action");
+
     if (!id) {
       return NextResponse.json(
-        { success: false, message: 'ID lowongan diperlukan' },
-        { status: 400 }
+        { success: false, message: "ID lowongan diperlukan" },
+        { status: 400 },
       );
     }
 
     if (!isValidUUID(id)) {
       return NextResponse.json(
-        { success: false, message: 'Format ID lowongan tidak valid' },
-        { status: 400 }
+        { success: false, message: "Format ID lowongan tidak valid" },
+        { status: 400 },
       );
     }
 
@@ -520,58 +557,68 @@ export async function PATCH(req: NextRequest) {
 
     // Cek lowongan
     const { data: existing, error: checkError } = await supabase
-      .from('lowongan')
-      .select('id, is_active, judul')
-      .eq('id', id)
+      .from("lowongan")
+      .select("id, is_active, judul")
+      .eq("id", id)
       .single();
 
     if (checkError || !existing) {
       return NextResponse.json(
-        { success: false, message: 'Lowongan tidak ditemukan' },
-        { status: 404 }
+        { success: false, message: "Lowongan tidak ditemukan" },
+        { status: 404 },
       );
     }
 
     let updateData = {};
-    let message = '';
+    let message = "";
 
-    if (action === 'toggle_active') {
+    if (action === "toggle_active") {
       updateData = { is_active: !existing.is_active };
-      message = `Lowongan ${!existing.is_active ? 'diaktifkan' : 'dinonaktifkan'}`;
+      message = `Lowongan ${!existing.is_active ? "diaktifkan" : "dinonaktifkan"}`;
     } else {
       const body = await req.json();
-      
+
       // Validasi tipe pekerjaan jika diupdate
       if (body.tipe_pekerjaan) {
-        const validTipe = ['FULLTIME', 'PARTTIME', 'MAGANG', 'FREELANCE', 'KONTRAK'];
+        const validTipe = [
+          "FULLTIME",
+          "PARTTIME",
+          "MAGANG",
+          "FREELANCE",
+          "KONTRAK",
+        ];
         if (!validTipe.includes(body.tipe_pekerjaan.toUpperCase())) {
           return NextResponse.json(
-            { success: false, message: 'Tipe pekerjaan tidak valid' },
-            { status: 400 }
+            { success: false, message: "Tipe pekerjaan tidak valid" },
+            { status: 400 },
           );
         }
         body.tipe_pekerjaan = body.tipe_pekerjaan.toUpperCase();
       }
-      
+
       updateData = body;
-      message = 'Lowongan berhasil diupdate';
+      message = "Lowongan berhasil diupdate";
     }
 
     const { data, error } = await supabase
-      .from('lowongan')
+      .from("lowongan")
       .update({
         ...updateData,
-        diperbarui_pada: new Date().toISOString()
+        diperbarui_pada: new Date().toISOString(),
       })
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
     if (error) {
-      console.error('[API] Patch error:', error);
+      console.error("[API] Patch error:", error);
       return NextResponse.json(
-        { success: false, message: 'Gagal mengupdate lowongan', error: error.message },
-        { status: 500 }
+        {
+          success: false,
+          message: "Gagal mengupdate lowongan",
+          error: error.message,
+        },
+        { status: 500 },
       );
     }
 
@@ -581,15 +628,18 @@ export async function PATCH(req: NextRequest) {
       data: {
         id: data.id,
         judul: data.judul,
-        is_active: data.is_active
-      }
+        is_active: data.is_active,
+      },
     });
-
   } catch (error) {
-    console.error('[API] PATCH error:', error);
+    console.error("[API] PATCH error:", error);
     return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
-      { status: 500 }
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
+      },
+      { status: 500 },
     );
   }
 }

@@ -8,7 +8,6 @@ export async function POST(req: NextRequest) {
   try {
     const { nisn, password } = await req.json();
 
-    console.log('Login attempt for NISN:', nisn);
 
     if (!nisn || !password) {
       return NextResponse.json(
@@ -24,12 +23,7 @@ export async function POST(req: NextRequest) {
       p_password: password,
     });
 
-    console.log('Login RPC result:', { 
-      hasData: !!userData, 
-      dataLength: userData?.length,
-      error: loginError 
-    });
-
+  
     if (loginError) {
       console.error('Login RPC error:', loginError);
       return NextResponse.json(
@@ -52,7 +46,6 @@ export async function POST(req: NextRequest) {
       peran: user.peran,
     });
 
-    console.log('Session token created, length:', sessionToken.length);
 
     const response = NextResponse.json({
       success: true,
@@ -77,7 +70,6 @@ export async function POST(req: NextRequest) {
       path: '/',
     });
 
-    console.log('Cookie set successfully');
 
     return response;
     
