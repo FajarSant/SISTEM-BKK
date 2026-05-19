@@ -5,6 +5,7 @@ export type PeranPengguna = 'admin' | 'siswa' | 'alumni'
 export type TipePekerjaan = 'FULLTIME' | 'PARTTIME' | 'MAGANG' | 'FREELANCE' | 'KONTRAK'
 export type StatusPekerjaan = 'SEKOLAH' | 'KULIAH' | 'BEKERJA' | 'MENGANGGUR' | 'MAGANG'
 export type StatusLamaran = 'DIPROSES' | 'DITINJAU' | 'DITERIMA' | 'DITOLAK'
+
 export type JenisKelamin = 'L' | 'P'
 export type StatusPerusahaan = 'aktif' | 'nonaktif' | 'pending' | 'verifikasi' | 'ditolak'
 export type StatusLowongan = 'aktif' | 'ditutup' | 'expired' | 'draft'
@@ -13,36 +14,66 @@ export type TipeNotifikasi = 'info' | 'success' | 'warning' | 'error'
 
 // ============== USER / PENGGUNA ==============
 export interface Pengguna {
-  id: number
-  nisn: string
-  nama: string
-  email: string
-  password?: string // Optional karena tidak selalu dikirim ke frontend
-  peran: PeranPengguna
-  telepon?: string
-  alamat?: string
-  tanggal_lahir?: string
-  jenis_kelamin?: JenisKelamin
-  angkatan?: number
-  jurusan?: string
-  status_saat_ini: StatusPekerjaan
-  foto_profil?: string
-  cv_url?: string
-  portfolio_url?: string
-  is_active: boolean
-  dibuat_pada?: string
-  diperbarui_pada?: string
-  last_login?: string
+  id: string;
+  nisn: string;
+  nama: string;
+  email: string;
+  peran: PeranPengguna;
+  telepon: string | null;
+  alamat: string | null;
+  bio: string | null;
+  tanggal_lahir: string | null;
+  jenis_kelamin: JenisKelamin | null;
+  angkatan: number | null;
+  jurusan: string | null;
+  status_saat_ini: StatusPekerjaan;
+  is_active: boolean;
+  dibuat_pada: string;
+  diperbarui_pada: string;
 }
 
-// Untuk response login
-export interface LoginResponse {
-  success: boolean
-  user?: Omit<Pengguna, 'password'>
-  token?: string
-  message?: string
+export interface PenggunaFormData {
+  nisn: string;
+  nama: string;
+  email: string;
+  kata_sandi: string;
+  peran: PeranPengguna;
+  telepon: string;
+  alamat: string;
+  bio: string;
+  tanggal_lahir: string;
+  jenis_kelamin: string;
+  angkatan: string;
+  jurusan: string;
+  status_saat_ini: StatusPekerjaan;
+  is_active: boolean;
 }
 
+export interface PenggunaStats {
+  total: number;
+  aktif: number;
+  nonaktif: number;
+  siswa: number;
+  alumni: number;
+  admin: number;
+  bekerja: number;
+  kuliah: number;
+  sekolah: number;
+  menganggur: number;
+  magang: number;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  pagination?: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
 // Untuk registrasi
 export interface RegisterData {
   nisn: string
