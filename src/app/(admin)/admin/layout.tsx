@@ -5,7 +5,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <AdminSidebar/>
-      <main>
+      <main className="flex-1 p-4 md:p-6">
         <SidebarTrigger />
         {children}
       </main>
