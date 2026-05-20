@@ -9,48 +9,55 @@ interface FetchLowonganParams {
   status?: string;
 }
 
-export const lowonganService = {
-  // GET list lowongan dengan pagination dan filter
-async fetchAll(params: FetchLowonganParams = {}): Promise<ApiResponse<Lowongan[]>> {
-  const { page = 1, limit = 10, search, tipe, status } = params;
-  const urlParams = new URLSearchParams();
-  
-  urlParams.append('page', page.toString());
-  urlParams.append('limit', limit.toString());
-  
-  if (search && search.trim() !== "") {
-    urlParams.append('search', search);
-  }
-  
-  if (tipe && tipe !== "") {
-    urlParams.append('tipe', tipe);
-  }
-  
-  // Pastikan status dikirim (aktif atau nonaktif)
-  if (status && status !== "") {
-    urlParams.append('status', status);
-  }
-  
-  const url = `/api/lowongan?${urlParams.toString()}`;
-  console.log("Fetch URL:", url); // Debugging
-  
-  const response = await fetch(url);
-  const result = await response.json();
-  console.log("API Response:", result); // Debugging
-  
-  return result;
-},
+interface PerusahaanOption {
+  id: string;
+  nama: string;
+}
 
-  // GET detail lowongan by ID (menggunakan endpoint /api/lowongan/[id])
-  async getById(id: string): Promise<ApiResponse<Lowongan>> {
-    const response = await fetch(`/api/lowongan/${id}`);
+export const lowonganService = {
+  async fetchAll(params: FetchLowonganParams = {}): Promise<ApiResponse<Lowongan[]>> {
+    const { page = 1, limit = 10, search, tipe, status } = params;
+    const urlParams = new URLSearchParams();
+    
+    urlParams.append('page', page.toString());
+    urlParams.append('limit', limit.toString());
+    
+    if (search && search.trim() !== "") urlParams.append('search', search);
+    if (tipe && tipe !== "") urlParams.append('tipe', tipe);
+    if (status && status !== "") urlParams.append('status', status);
+    
+    const url = `/api/lowongan?${urlParams.toString()}`;
+    const response = await fetch(url);
     return response.json();
   },
 
-  // CREATE lowongan baru
+  async fetchAllStats(): Promise<ApiResponse<Lowongan[]>> {
+    const response = await fetch(`/api/lowongan?limit=9999`);
+    return response.json();
+  },
+
+  async getById(id: string): Promise<ApiResponse<Lowongan>> {
+    const response = await fetch(`/api/lowongan?id=${id}`);
+    return response.json();
+  },
+
+  // Get all perusahaan for dropdown
+  async getPerusahaanList(): Promise<ApiResponse<PerusahaanOption[]>> {
+    const response = await fetch(`/api/perusahaan?limit=100`);
+    return response.json();
+  },
+
   async create(data: Partial<LowonganFormData>): Promise<ApiResponse<Lowongan>> {
+    // Validasi perusahaan_id harus ada
+    if (!data.perusahaan_id) {
+      return {
+        success: false,
+        error: "Perusahaan harus dipilih terlebih dahulu",
+      };
+    }
+
     const submitData: any = {
-      perusahaan_id: "da5640da-af20-4fd6-99e3-3f9149bab655", // ID perusahaan default (sesuaikan)
+      perusahaan_id: data.perusahaan_id,
       judul: data.judul || "",
       deskripsi: data.deskripsi || "",
       tipe_pekerjaan: data.tipe_pekerjaan || "FULLTIME",
@@ -85,7 +92,6 @@ async fetchAll(params: FetchLowonganParams = {}): Promise<ApiResponse<Lowongan[]
     return response.json();
   },
 
-  // UPDATE lowongan
   async update(id: string, data: Partial<LowonganFormData>): Promise<ApiResponse<Lowongan>> {
     const submitData: any = {};
     
@@ -105,7 +111,7 @@ async fetchAll(params: FetchLowonganParams = {}): Promise<ApiResponse<Lowongan[]
       submitData.tanggal_berakhir = data.tanggal_berakhir || null;
     }
 
-    const response = await fetch(`/api/lowongan/${id}`, {
+    const response = await fetch(`/api/lowongan?id=${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(submitData),
@@ -113,17 +119,10 @@ async fetchAll(params: FetchLowonganParams = {}): Promise<ApiResponse<Lowongan[]
     return response.json();
   },
 
-  // DELETE lowongan
   async delete(id: string): Promise<ApiResponse<null>> {
-    const response = await fetch(`/api/lowongan/${id}`, {
+    const response = await fetch(`/api/lowongan?id=${id}`, {
       method: "DELETE",
     });
-    return response.json();
-  },
-
-  // GET all stats (tanpa pagination)
-  async fetchAllStats(): Promise<ApiResponse<Lowongan[]>> {
-    const response = await fetch(`/api/lowongan?limit=9999`);
     return response.json();
   },
 };

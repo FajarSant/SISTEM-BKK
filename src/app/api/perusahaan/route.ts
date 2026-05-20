@@ -1,12 +1,24 @@
 // app/api/perusahaan/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { getSession } from '@/lib/session-actions';
+import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/session';
 
 // Helper validasi UUID
 function isValidUUID(uuid: string): boolean {
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   return uuidRegex.test(uuid);
+}
+
+// Helper untuk mendapatkan session dari cookie
+function getSessionFromRequest(request: NextRequest) {
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  
+  if (!token) {
+    return null;
+  }
+  
+  const session = verifySessionToken(token);
+  return session;
 }
 
 // ============================================
@@ -24,12 +36,63 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search') || searchParams.get('keyword');
     const email = searchParams.get('email');
     const telepon = searchParams.get('telepon');
+    const id = searchParams.get('id');
 
     const supabase = await createClient();
 
-    // =========================
-    // BASE QUERY (WITH LOWONGAN)
-    // =========================
+    // Jika mencari berdasarkan ID
+    if (id) {
+      if (!isValidUUID(id)) {
+        return NextResponse.json(
+          { success: false, message: 'Format ID tidak valid' },
+          { status: 400 }
+        );
+      }
+
+      const { data, error } = await supabase
+        .from('perusahaan')
+        .select(`
+          id,
+          nama,
+          logo,
+          alamat,
+          email,
+          telepon,
+          website,
+          deskripsi,
+          dibuat_pada,
+          diperbarui_pada,
+          lowongan (
+            id,
+            judul,
+            lokasi,
+            tipe_pekerjaan,
+            is_active,
+            tanggal_berakhir,
+            dibuat_pada
+          )
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) {
+        return NextResponse.json(
+          { success: false, message: 'Perusahaan tidak ditemukan' },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Berhasil mengambil detail perusahaan',
+        data: {
+          ...data,
+          total_lowongan: data.lowongan?.length || 0,
+        },
+      });
+    }
+
+    // List perusahaan dengan pagination
     let query = supabase.from('perusahaan').select(`
       id,
       nama,
@@ -52,9 +115,7 @@ export async function GET(req: NextRequest) {
       )
     `, { count: 'exact' });
 
-    // =========================
-    // FILTERS
-    // =========================
+    // Filter search
     if (search) {
       query = query.or(`
         nama.ilike.%${search}%,
@@ -72,18 +133,14 @@ export async function GET(req: NextRequest) {
       query = query.ilike('telepon', `%${telepon}%`);
     }
 
-    // =========================
-    // COUNT (SEBELUM PAGINATION)
-    // =========================
+    // Count total
     const { count, error: countError } = await query;
 
     if (countError) {
       console.error('[API] Count error:', countError);
     }
 
-    // =========================
-    // PAGINATION
-    // =========================
+    // Pagination
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
@@ -102,9 +159,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // =========================
-    // RESPONSE CLEAN
-    // =========================
+    // Format response
     const items = (data || []).map((item) => ({
       ...item,
       total_lowongan: item.lowongan?.length || 0,
@@ -130,6 +185,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error) {
+    console.error('[API] GET error:', error);
     return NextResponse.json(
       {
         success: false,
@@ -146,16 +202,32 @@ export async function GET(req: NextRequest) {
 // ============================================
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSession();
+    // Ambil token dari cookie
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     
-    if (!session) {
+    if (!token) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: 'Unauthorized - No session token' },
+        { status: 401 }
+      );
+    }
+
+    const session = verifySessionToken(token);
+    
+    if (!session?.pengguna_id) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized - Invalid session' },
         { status: 401 }
       );
     }
     
-    if (session.peran !== 'ADMIN') {
+    // Debug: log session untuk melihat role
+    console.log('Session user:', { pengguna_id: session.pengguna_id, peran: session.peran });
+    
+    // Cek apakah user adalah admin (peran bisa 'admin' atau 'ADMIN')
+    const isAdmin = session.peran === 'admin' || session.peran === 'ADMIN';
+    
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: 'Forbidden - Hanya admin yang dapat menambah perusahaan' },
         { status: 403 }
@@ -211,7 +283,7 @@ export async function POST(req: NextRequest) {
     const supabase = await createClient();
 
     // Cek email duplikat
-    const { data: existingEmail, error: emailCheckError } = await supabase
+    const { data: existingEmail } = await supabase
       .from('perusahaan')
       .select('id')
       .eq('email', body.email)
@@ -278,16 +350,32 @@ export async function POST(req: NextRequest) {
 // ============================================
 export async function PUT(req: NextRequest) {
   try {
-    const session = await getSession();
+    // Ambil token dari cookie
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     
-    if (!session) {
+    if (!token) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: 'Unauthorized - No session token' },
+        { status: 401 }
+      );
+    }
+
+    const session = verifySessionToken(token);
+    
+    if (!session?.pengguna_id) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized - Invalid session' },
         { status: 401 }
       );
     }
     
-    if (session.peran !== 'ADMIN') {
+    // Debug: log session untuk melihat role
+    console.log('Session user:', { pengguna_id: session.pengguna_id, peran: session.peran });
+    
+    // Cek apakah user adalah admin (peran bisa 'admin' atau 'ADMIN')
+    const isAdmin = session.peran === 'admin' || session.peran === 'ADMIN';
+    
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: 'Forbidden - Hanya admin yang dapat mengupdate perusahaan' },
         { status: 403 }
@@ -395,16 +483,29 @@ export async function PUT(req: NextRequest) {
 // ============================================
 export async function DELETE(req: NextRequest) {
   try {
-    const session = await getSession();
+    // Ambil token dari cookie
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     
-    if (!session) {
+    if (!token) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: 'Unauthorized - No session token' },
+        { status: 401 }
+      );
+    }
+
+    const session = verifySessionToken(token);
+    
+    if (!session?.pengguna_id) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized - Invalid session' },
         { status: 401 }
       );
     }
     
-    if (session.peran !== 'ADMIN') {
+    // Cek apakah user adalah admin (peran bisa 'admin' atau 'ADMIN')
+    const isAdmin = session.peran === 'admin' || session.peran === 'ADMIN';
+    
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: 'Forbidden - Hanya admin yang dapat menghapus perusahaan' },
         { status: 403 }
@@ -497,16 +598,29 @@ export async function DELETE(req: NextRequest) {
 // ============================================
 export async function PATCH(req: NextRequest) {
   try {
-    const session = await getSession();
+    // Ambil token dari cookie
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     
-    if (!session) {
+    if (!token) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: 'Unauthorized - No session token' },
+        { status: 401 }
+      );
+    }
+
+    const session = verifySessionToken(token);
+    
+    if (!session?.pengguna_id) {
+      return NextResponse.json(
+        { success: false, message: 'Unauthorized - Invalid session' },
         { status: 401 }
       );
     }
     
-    if (session.peran !== 'ADMIN') {
+    // Cek apakah user adalah admin (peran bisa 'admin' atau 'ADMIN')
+    const isAdmin = session.peran === 'admin' || session.peran === 'ADMIN';
+    
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: 'Forbidden - Hanya admin yang dapat mengupdate perusahaan' },
         { status: 403 }

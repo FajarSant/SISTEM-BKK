@@ -1,80 +1,9 @@
 // app/api/perusahaan/[id]/route.ts
-import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
-import { getSession } from '@/lib/session-actions';
+// Perbaikan lengkap untuk semua method
 
-// ==================== TYPES ====================
-interface PerusahaanDB {
-  id: string;
-  nama: string;
-  logo: string | null;
-  alamat: string;
-  email: string;
-  telepon: string | null;
-  website: string | null;
-  deskripsi: string | null;
-  dibuat_pada: string;
-  diperbarui_pada: string;
-  lowongan?: LowonganDB[];
-}
-
-interface LowonganDB {
-  id: string;
-  judul: string;
-  deskripsi: string | null;
-  persyaratan: string | null;
-  lokasi: string | null;
-  gaji_minimal: number | null;
-  gaji_maksimal: number | null;
-  tipe_pekerjaan: string;
-  tanggal_berakhir: string | null;
-  is_active: boolean;
-  dibuat_pada: string;
-  diperbarui_pada: string;
-}
-
-interface LowonganResponse {
-  id: string;
-  judul: string;
-  deskripsi_singkat: string;
-  lokasi: string | null;
-  gaji_minimal: number | null;
-  gaji_maksimal: number | null;
-  tipe_pekerjaan: string;
-  tanggal_berakhir: string | null;
-  is_active: boolean;
-  dibuat_pada: string;
-  diperbarui_pada: string;
-}
-
-interface PerusahaanResponse {
-  id: string;
-  nama: string;
-  logo: string | null;
-  alamat: string;
-  email: string;
-  telepon: string | null;
-  website: string | null;
-  deskripsi: string | null;
-  dibuat_pada: string;
-  diperbarui_pada: string;
-  statistik: {
-    total_lowongan: number;
-    lowongan_aktif: number;
-    lowongan_expired: number;
-  };
-  lowongan: LowonganResponse[];
-}
-
-interface UpdatePerusahaanBody {
-  nama?: string;
-  logo?: string | null;
-  alamat?: string;
-  email?: string;
-  telepon?: string | null;
-  website?: string | null;
-  deskripsi?: string | null;
-}
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/session";
 
 // Helper validasi UUID
 function isValidUUID(uuid: string): boolean {
@@ -88,40 +17,28 @@ function isValidEmail(email: string): boolean {
   return emailRegex.test(email);
 }
 
-// Helper format deskripsi singkat
-function formatDeskripsiSingkat(deskripsi: string | null, maxLength: number = 150): string {
-  if (!deskripsi) return '';
-  return deskripsi.substring(0, maxLength) + (deskripsi.length > maxLength ? '...' : '');
-}
-
-// Helper cek expired lowongan
-function isLowonganExpired(tanggalBerakhir: string | null): boolean {
-  if (!tanggalBerakhir) return false;
-  return new Date(tanggalBerakhir) < new Date();
-}
-
 // ============================================
-// GET - Ambil detail perusahaan berdasarkan ID
+// GET - Ambil detail perusahaan berdasarkan ID (Public)
 // ============================================
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const startTime = Date.now();
-  
+
   try {
     const { id } = await params;
 
     if (!id) {
       return NextResponse.json(
-        { success: false, message: 'ID perusahaan diperlukan' },
+        { success: false, message: "ID perusahaan diperlukan" },
         { status: 400 }
       );
     }
 
     if (!isValidUUID(id)) {
       return NextResponse.json(
-        { success: false, message: 'Format ID perusahaan tidak valid' },
+        { success: false, message: "Format ID perusahaan tidak valid" },
         { status: 400 }
       );
     }
@@ -129,7 +46,7 @@ export async function GET(
     const supabase = await createClient();
 
     const { data: perusahaan, error } = await supabase
-      .from('perusahaan')
+      .from("perusahaan")
       .select(`
         id,
         nama,
@@ -141,7 +58,7 @@ export async function GET(
         deskripsi,
         dibuat_pada,
         diperbarui_pada,
-        lowongan:lowongan!perusahaan_id (
+        lowongan:lowongan (
           id,
           judul,
           deskripsi,
@@ -156,81 +73,82 @@ export async function GET(
           diperbarui_pada
         )
       `)
-      .eq('id', id)
+      .eq("id", id)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') {
+      if (error.code === "PGRST116") {
         return NextResponse.json(
-          { success: false, message: 'Perusahaan tidak ditemukan' },
+          { success: false, message: "Perusahaan tidak ditemukan" },
           { status: 404 }
         );
       }
-      console.error('[API] Fetch company detail error:', error);
+      console.error("[API] Fetch error:", error);
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'Gagal mengambil data perusahaan', 
-          error: error.message 
+        {
+          success: false,
+          message: "Gagal mengambil data perusahaan",
+          error: error.message,
         },
         { status: 500 }
       );
     }
 
-    const perusahaanData = perusahaan as PerusahaanDB;
-    const lowonganList = perusahaanData.lowongan || [];
-    
-    // Hitung statistik lowongan
-    const activeLowongan = lowonganList.filter((l: LowonganDB) => l.is_active === true);
-    const expiredLowongan = lowonganList.filter((l: LowonganDB) => isLowonganExpired(l.tanggal_berakhir));
+    // Format lowongan
+    const lowonganList = (perusahaan.lowongan || []).map((item: any) => {
+      const isExpired = item.tanggal_berakhir ? new Date(item.tanggal_berakhir) < new Date() : false;
+      const aktif = item.is_active && !isExpired;
+      
+      return {
+        id: item.id,
+        judul: item.judul,
+        lokasi: item.lokasi,
+        gaji_minimal: item.gaji_minimal,
+        gaji_maksimal: item.gaji_maksimal,
+        tipe_pekerjaan: item.tipe_pekerjaan,
+        tanggal_berakhir: item.tanggal_berakhir,
+        is_active: item.is_active,
+        is_expired: isExpired,
+        status: aktif ? "Aktif" : isExpired ? "Expired" : "Nonaktif",
+        dibuat_pada: item.dibuat_pada,
+      };
+    });
 
-    // Format response
-    const response: PerusahaanResponse = {
-      id: perusahaanData.id,
-      nama: perusahaanData.nama,
-      logo: perusahaanData.logo,
-      alamat: perusahaanData.alamat,
-      email: perusahaanData.email,
-      telepon: perusahaanData.telepon,
-      website: perusahaanData.website,
-      deskripsi: perusahaanData.deskripsi,
-      dibuat_pada: perusahaanData.dibuat_pada,
-      diperbarui_pada: perusahaanData.diperbarui_pada,
-      statistik: {
-        total_lowongan: lowonganList.length,
-        lowongan_aktif: activeLowongan.length,
-        lowongan_expired: expiredLowongan.length,
-      },
-      lowongan: lowonganList.map((l: LowonganDB): LowonganResponse => ({
-        id: l.id,
-        judul: l.judul,
-        deskripsi_singkat: formatDeskripsiSingkat(l.deskripsi),
-        lokasi: l.lokasi,
-        gaji_minimal: l.gaji_minimal,
-        gaji_maksimal: l.gaji_maksimal,
-        tipe_pekerjaan: l.tipe_pekerjaan,
-        tanggal_berakhir: l.tanggal_berakhir,
-        is_active: l.is_active,
-        dibuat_pada: l.dibuat_pada,
-        diperbarui_pada: l.diperbarui_pada,
-      })),
-    };
-
-    const executionTime = Date.now() - startTime;
+    // Hitung statistik
+    const aktifCount = lowonganList.filter((l: any) => l.is_active === true && !l.is_expired).length;
+    const expiredCount = lowonganList.filter((l: any) => l.is_expired === true).length;
+    const nonaktifCount = lowonganList.filter((l: any) => l.is_active === false).length;
 
     return NextResponse.json({
       success: true,
-      message: 'Berhasil mengambil data perusahaan',
-      data: response,
+      message: "Berhasil mengambil detail perusahaan",
+      data: {
+        id: perusahaan.id,
+        nama: perusahaan.nama,
+        logo: perusahaan.logo,
+        alamat: perusahaan.alamat,
+        email: perusahaan.email,
+        telepon: perusahaan.telepon,
+        website: perusahaan.website,
+        deskripsi: perusahaan.deskripsi,
+        dibuat_pada: perusahaan.dibuat_pada,
+        diperbarui_pada: perusahaan.diperbarui_pada,
+        statistik: {
+          total_lowongan: lowonganList.length,
+          lowongan_aktif: aktifCount,
+          lowongan_nonaktif: nonaktifCount,
+          lowongan_expired: expiredCount,
+        },
+        lowongan: lowonganList,
+      },
     });
-
   } catch (error) {
-    console.error('[API] Unexpected error:', error);
+    console.error("[API] GET error:", error);
     return NextResponse.json(
-      { 
-        success: false, 
-        message: 'Terjadi kesalahan pada server', 
-        error: String(error) 
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
       },
       { status: 500 }
     );
@@ -238,25 +156,37 @@ export async function GET(
 }
 
 // ============================================
-// PUT - Update perusahaan berdasarkan ID
+// PUT - Update perusahaan (Admin only)
 // ============================================
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getSession();
-    
-    if (!session) {
+    // Verifikasi session token
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+    if (!token) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: "Unauthorized - No session token" },
         { status: 401 }
       );
     }
-    
-    if (session.peran !== 'ADMIN') {
+
+    const session = verifySessionToken(token);
+
+    if (!session?.pengguna_id) {
       return NextResponse.json(
-        { success: false, message: 'Forbidden - Hanya admin yang dapat mengupdate perusahaan' },
+        { success: false, message: "Unauthorized - Invalid session" },
+        { status: 401 }
+      );
+    }
+
+    // Cek role admin
+    const isAdmin = session.peran === "admin" || session.peran === "ADMIN";
+    if (!isAdmin) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden - Hanya admin yang dapat mengupdate perusahaan" },
         { status: 403 }
       );
     }
@@ -265,240 +195,174 @@ export async function PUT(
 
     if (!id) {
       return NextResponse.json(
-        { success: false, message: 'ID perusahaan diperlukan' },
+        { success: false, message: "ID perusahaan diperlukan" },
         { status: 400 }
       );
     }
 
     if (!isValidUUID(id)) {
       return NextResponse.json(
-        { success: false, message: 'Format ID perusahaan tidak valid' },
+        { success: false, message: "Format ID perusahaan tidak valid" },
         { status: 400 }
       );
     }
 
-    const body: UpdatePerusahaanBody = await req.json();
+    const body = await req.json();
+    
+    // Validasi minimal ada data yang diupdate
+    if (Object.keys(body).length === 0) {
+      return NextResponse.json(
+        { success: false, message: "Tidak ada data yang diupdate" },
+        { status: 400 }
+      );
+    }
+
     const supabase = await createClient();
 
-    // Cek apakah perusahaan ada dan ambil data existing
+    // Cek apakah perusahaan ada - GUNAKAN maybeSingle
     const { data: existing, error: checkError } = await supabase
-      .from('perusahaan')
-      .select('id, email')
-      .eq('id', id)
-      .single();
+      .from("perusahaan")
+      .select("id, email, nama")
+      .eq("id", id)
+      .maybeSingle();
 
-    if (checkError || !existing) {
+    if (checkError) {
+      console.error("[API] Check error:", checkError);
       return NextResponse.json(
-        { success: false, message: 'Perusahaan tidak ditemukan' },
+        { success: false, message: "Terjadi kesalahan saat memeriksa perusahaan" },
+        { status: 500 }
+      );
+    }
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: "Perusahaan tidak ditemukan" },
         { status: 404 }
       );
     }
 
-    const existingData = existing as { id: string; email: string };
-
     // Validasi email jika diubah
-    if (body.email && body.email !== existingData.email) {
+    if (body.email && body.email !== existing.email) {
       if (!isValidEmail(body.email)) {
         return NextResponse.json(
-          { success: false, message: 'Format email tidak valid' },
+          { success: false, message: "Format email tidak valid" },
           { status: 400 }
         );
       }
 
       const { data: duplicateEmail } = await supabase
-        .from('perusahaan')
-        .select('id')
-        .eq('email', body.email)
-        .neq('id', id)
+        .from("perusahaan")
+        .select("id")
+        .eq("email", body.email)
+        .neq("id", id)
         .maybeSingle();
 
       if (duplicateEmail) {
         return NextResponse.json(
-          { success: false, message: 'Email sudah digunakan oleh perusahaan lain' },
+          { success: false, message: "Email sudah digunakan oleh perusahaan lain" },
           { status: 400 }
         );
       }
     }
 
-    // Update perusahaan
-    const { data, error } = await supabase
-      .from('perusahaan')
-      .update({
-        nama: body.nama,
-        logo: body.logo,
-        alamat: body.alamat,
-        email: body.email,
-        telepon: body.telepon,
-        website: body.website,
-        deskripsi: body.deskripsi,
-        diperbarui_pada: new Date().toISOString()
-      })
-      .eq('id', id)
-      .select()
-      .single();
+    // Persiapkan data update
+    const updateData: any = {
+      diperbarui_pada: new Date().toISOString()
+    };
+    
+    if (body.nama !== undefined && body.nama !== "") updateData.nama = body.nama;
+    if (body.logo !== undefined) updateData.logo = body.logo;
+    if (body.alamat !== undefined && body.alamat !== "") updateData.alamat = body.alamat;
+    if (body.email !== undefined && body.email !== "") updateData.email = body.email;
+    if (body.telepon !== undefined) updateData.telepon = body.telepon;
+    if (body.website !== undefined) updateData.website = body.website;
+    if (body.deskripsi !== undefined) updateData.deskripsi = body.deskripsi;
 
-    if (error) {
-      console.error('[API] Update error:', error);
+    // Update perusahaan - GUNAKAN update tanpa .single() dulu
+    const { error: updateError } = await supabase
+      .from("perusahaan")
+      .update(updateData)
+      .eq("id", id);
+
+    if (updateError) {
+      console.error("[API] Update error:", updateError);
       return NextResponse.json(
-        { success: false, message: 'Gagal mengupdate perusahaan', error: error.message },
+        {
+          success: false,
+          message: "Gagal mengupdate perusahaan",
+          error: updateError.message,
+        },
         { status: 500 }
       );
     }
 
-    const updatedData = data as PerusahaanDB;
+    // Ambil data yang sudah diupdate
+    const { data: updatedData, error: fetchError } = await supabase
+      .from("perusahaan")
+      .select("id, nama, logo, alamat, email, telepon, website, deskripsi, dibuat_pada, diperbarui_pada")
+      .eq("id", id)
+      .single();
+
+    if (fetchError) {
+      console.error("[API] Fetch updated error:", fetchError);
+      return NextResponse.json(
+        {
+          success: true,
+          message: "Perusahaan berhasil diupdate, namun gagal mengambil data terbaru",
+        },
+        { status: 200 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      message: 'Perusahaan berhasil diupdate',
-      data: {
-        id: updatedData.id,
-        nama: updatedData.nama,
-        logo: updatedData.logo,
-        alamat: updatedData.alamat,
-        email: updatedData.email,
-        telepon: updatedData.telepon,
-        website: updatedData.website,
-        deskripsi: updatedData.deskripsi,
-        dibuat_pada: updatedData.dibuat_pada,
-        diperbarui_pada: updatedData.diperbarui_pada
-      }
+      message: "Perusahaan berhasil diupdate",
+      data: updatedData,
     });
-
   } catch (error) {
-    console.error('[API] PUT error:', error);
+    console.error("[API] PUT error:", error);
     return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
+      {
+        success: false,
+        message: "Terjadi kesalahan pada server",
+        error: String(error),
+      },
       { status: 500 }
     );
   }
 }
 
 // ============================================
-// DELETE - Hapus perusahaan berdasarkan ID
+// DELETE - Hapus perusahaan (Admin only)
 // ============================================
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getSession();
-    
-    if (!session) {
+    // Verifikasi session token
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+    if (!token) {
       return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: "Unauthorized - No session token" },
         { status: 401 }
       );
     }
-    
-    if (session.peran !== 'ADMIN') {
+
+    const session = verifySessionToken(token);
+
+    if (!session?.pengguna_id) {
       return NextResponse.json(
-        { success: false, message: 'Forbidden - Hanya admin yang dapat menghapus perusahaan' },
-        { status: 403 }
-      );
-    }
-
-    const { id } = await params;
-
-    if (!id) {
-      return NextResponse.json(
-        { success: false, message: 'ID perusahaan diperlukan' },
-        { status: 400 }
-      );
-    }
-
-    if (!isValidUUID(id)) {
-      return NextResponse.json(
-        { success: false, message: 'Format ID perusahaan tidak valid' },
-        { status: 400 }
-      );
-    }
-
-    const supabase = await createClient();
-
-    // Cek apakah perusahaan ada
-    const { data: existing, error: checkError } = await supabase
-      .from('perusahaan')
-      .select('id, nama')
-      .eq('id', id)
-      .single();
-
-    if (checkError || !existing) {
-      return NextResponse.json(
-        { success: false, message: 'Perusahaan tidak ditemukan' },
-        { status: 404 }
-      );
-    }
-
-    const existingData = existing as { id: string; nama: string };
-
-    // Cek apakah perusahaan memiliki lowongan
-    const { count: lowonganCount, error: countError } = await supabase
-      .from('lowongan')
-      .select('id', { count: 'exact', head: true })
-      .eq('perusahaan_id', id);
-
-    if (countError) {
-      console.error('[API] Check lowongan error:', countError);
-    }
-
-    if (lowonganCount && lowonganCount > 0) {
-      return NextResponse.json(
-        { 
-          success: false, 
-          message: `Tidak dapat menghapus perusahaan karena masih memiliki ${lowonganCount} lowongan. Hapus lowongan terlebih dahulu.` 
-        },
-        { status: 400 }
-      );
-    }
-
-    // Delete perusahaan
-    const { error } = await supabase
-      .from('perusahaan')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      console.error('[API] Delete error:', error);
-      return NextResponse.json(
-        { success: false, message: 'Gagal menghapus perusahaan', error: error.message },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: `Perusahaan "${existingData.nama}" berhasil dihapus`
-    });
-
-  } catch (error) {
-    console.error('[API] DELETE error:', error);
-    return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
-      { status: 500 }
-    );
-  }
-}
-
-// ============================================
-// PATCH - Partial update perusahaan
-// ============================================
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const session = await getSession();
-    
-    if (!session) {
-      return NextResponse.json(
-        { success: false, message: 'Unauthorized - Silakan login terlebih dahulu' },
+        { success: false, message: "Unauthorized - Invalid session" },
         { status: 401 }
       );
     }
-    
-    if (session.peran !== 'ADMIN') {
+
+    const isAdmin = session.peran === "admin" || session.peran === "ADMIN";
+    if (!isAdmin) {
       return NextResponse.json(
-        { success: false, message: 'Forbidden - Hanya admin yang dapat mengupdate perusahaan' },
+        { success: false, message: "Forbidden - Hanya admin yang dapat menghapus perusahaan" },
         { status: 403 }
       );
     }
@@ -507,7 +371,7 @@ export async function PATCH(
 
     if (!id || !isValidUUID(id)) {
       return NextResponse.json(
-        { success: false, message: 'ID perusahaan tidak valid' },
+        { success: false, message: "ID perusahaan tidak valid" },
         { status: 400 }
       );
     }
@@ -516,86 +380,179 @@ export async function PATCH(
 
     // Cek apakah perusahaan ada
     const { data: existing, error: checkError } = await supabase
-      .from('perusahaan')
-      .select('id')
-      .eq('id', id)
-      .single();
+      .from("perusahaan")
+      .select("id, nama")
+      .eq("id", id)
+      .maybeSingle();
 
     if (checkError || !existing) {
       return NextResponse.json(
-        { success: false, message: 'Perusahaan tidak ditemukan' },
+        { success: false, message: "Perusahaan tidak ditemukan" },
         { status: 404 }
       );
     }
 
-    const body: UpdatePerusahaanBody = await req.json();
-    
+    // Cek apakah perusahaan memiliki lowongan
+    const { count: lowonganCount, error: countError } = await supabase
+      .from("lowongan")
+      .select("id", { count: "exact", head: true })
+      .eq("perusahaan_id", id);
+
+    if (countError) {
+      console.error("[API] Check lowongan error:", countError);
+    }
+
+    if (lowonganCount && lowonganCount > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Tidak dapat menghapus perusahaan karena masih memiliki ${lowonganCount} lowongan. Hapus lowongan terlebih dahulu.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Delete perusahaan
+    const { error } = await supabase.from("perusahaan").delete().eq("id", id);
+
+    if (error) {
+      console.error("[API] Delete error:", error);
+      return NextResponse.json(
+        { success: false, message: "Gagal menghapus perusahaan", error: error.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: `Perusahaan "${existing.nama}" berhasil dihapus`,
+    });
+  } catch (error) {
+    console.error("[API] DELETE error:", error);
+    return NextResponse.json(
+      { success: false, message: "Terjadi kesalahan pada server", error: String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+// ============================================
+// PATCH - Partial update perusahaan (Admin only)
+// ============================================
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    // Verifikasi session token
+    const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+    if (!token) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized - No session token" },
+        { status: 401 }
+      );
+    }
+
+    const session = verifySessionToken(token);
+
+    if (!session?.pengguna_id) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized - Invalid session" },
+        { status: 401 }
+      );
+    }
+
+    const isAdmin = session.peran === "admin" || session.peran === "ADMIN";
+    if (!isAdmin) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden - Hanya admin yang dapat mengupdate perusahaan" },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+
+    if (!id || !isValidUUID(id)) {
+      return NextResponse.json(
+        { success: false, message: "ID perusahaan tidak valid" },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json();
+    const supabase = await createClient();
+
+    // Cek apakah perusahaan ada
+    const { data: existing, error: checkError } = await supabase
+      .from("perusahaan")
+      .select("id, email")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (checkError || !existing) {
+      return NextResponse.json(
+        { success: false, message: "Perusahaan tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
     // Validasi email jika diupdate
-    if (body.email) {
+    if (body.email && body.email !== existing.email) {
       if (!isValidEmail(body.email)) {
         return NextResponse.json(
-          { success: false, message: 'Format email tidak valid' },
+          { success: false, message: "Format email tidak valid" },
           { status: 400 }
         );
       }
 
       const { data: duplicateEmail } = await supabase
-        .from('perusahaan')
-        .select('id')
-        .eq('email', body.email)
-        .neq('id', id)
+        .from("perusahaan")
+        .select("id")
+        .eq("email", body.email)
+        .neq("id", id)
         .maybeSingle();
 
       if (duplicateEmail) {
         return NextResponse.json(
-          { success: false, message: 'Email sudah digunakan oleh perusahaan lain' },
+          { success: false, message: "Email sudah digunakan oleh perusahaan lain" },
           { status: 400 }
         );
       }
     }
 
     // Partial update
-    const { data, error } = await supabase
-      .from('perusahaan')
-      .update({
-        ...body,
-        diperbarui_pada: new Date().toISOString()
-      })
-      .eq('id', id)
-      .select()
-      .single();
+    const updateData = { ...body, diperbarui_pada: new Date().toISOString() };
+    
+    const { error } = await supabase
+      .from("perusahaan")
+      .update(updateData)
+      .eq("id", id);
 
     if (error) {
-      console.error('[API] Patch error:', error);
+      console.error("[API] Patch error:", error);
       return NextResponse.json(
-        { success: false, message: 'Gagal mengupdate perusahaan', error: error.message },
+        { success: false, message: "Gagal mengupdate perusahaan", error: error.message },
         { status: 500 }
       );
     }
 
-    const updatedData = data as PerusahaanDB;
+    // Ambil data terbaru
+    const { data: updatedData } = await supabase
+      .from("perusahaan")
+      .select("*")
+      .eq("id", id)
+      .single();
 
     return NextResponse.json({
       success: true,
-      message: 'Perusahaan berhasil diupdate',
-      data: {
-        id: updatedData.id,
-        nama: updatedData.nama,
-        logo: updatedData.logo,
-        alamat: updatedData.alamat,
-        email: updatedData.email,
-        telepon: updatedData.telepon,
-        website: updatedData.website,
-        deskripsi: updatedData.deskripsi,
-        dibuat_pada: updatedData.dibuat_pada,
-        diperbarui_pada: updatedData.diperbarui_pada
-      }
+      message: "Perusahaan berhasil diupdate",
+      data: updatedData,
     });
-
   } catch (error) {
-    console.error('[API] PATCH error:', error);
+    console.error("[API] PATCH error:", error);
     return NextResponse.json(
-      { success: false, message: 'Terjadi kesalahan pada server', error: String(error) },
+      { success: false, message: "Terjadi kesalahan pada server", error: String(error) },
       { status: 500 }
     );
   }

@@ -32,6 +32,7 @@ export interface Lowongan {
 }
 
 export interface LowonganFormData {
+  perusahaan_id: string;  // WAJIB - untuk memilih perusahaan
   judul: string;
   deskripsi: string;
   persyaratan: string;
