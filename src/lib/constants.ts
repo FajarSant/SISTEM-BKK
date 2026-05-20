@@ -7,7 +7,11 @@ import {
   Building,
   Briefcase,
   UserX,
+  Clock,
+  TrendingUp,
+  Calendar
 } from "lucide-react";
+
 
 export const ROLE_CONFIG: Record<string, { label: string; color: string; bgColor: string; icon: any }> = {
   admin: { label: "Admin", color: "text-red-600", bgColor: "bg-red-50", icon: Shield },
@@ -37,4 +41,12 @@ export const getAngkatanRange = () => {
     years.push(year);
   }
   return years;
+};
+
+export const TIPE_PEKERJAAN_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
+  FULLTIME: { label: "Full Time", color: "bg-blue-500", icon: Briefcase },
+  PARTTIME: { label: "Part Time", color: "bg-green-500", icon: Clock },
+  MAGANG: { label: "Magang", color: "bg-yellow-500", icon: TrendingUp },
+  FREELANCE: { label: "Freelance", color: "bg-purple-500", icon: Users },
+  KONTRAK: { label: "Kontrak", color: "bg-orange-500", icon: Calendar },
 };
