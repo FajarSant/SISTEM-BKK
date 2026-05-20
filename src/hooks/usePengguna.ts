@@ -39,29 +39,57 @@ export function usePengguna() {
   }, []);
 
   // Fetch data dengan pagination dan filter untuk tabel
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await penggunaService.fetchAll({
-        page: currentPage,
-        limit: 10,
-        ...filters,
-      });
+ // src/hooks/usePengguna.ts
+// Bagian fetchData - pastikan status dikirim sebagai parameter yang benar
 
-      if (result.success && result.data) {
-        setData(result.data);
-        setTotalData(result.pagination?.total || 0);
-        setTotalPages(result.pagination?.totalPages || 1);
-      } else {
-        toast.error(result.error || "Gagal mengambil data");
-      }
-    } catch (error) {
-      console.error("Error fetching data:", error);
-      toast.error("Terjadi kesalahan saat mengambil data");
-    } finally {
-      setLoading(false);
+const fetchData = useCallback(async () => {
+  setLoading(true);
+  try {
+    const params: any = {
+      page: currentPage,
+      limit: 10,
+    };
+    
+    // Search filter
+    if (filters.search && filters.search.trim() !== "") {
+      params.search = filters.search;
     }
-  }, [currentPage, filters]);
+    
+    // Role filter - parameter 'peran'
+    if (filters.peran && filters.peran !== "") {
+      params.peran = filters.peran;
+    }
+    
+    // Status filter - parameter 'status' (ini yang penting!)
+    if (filters.status && filters.status !== "") {
+      params.status = filters.status;
+    }
+    
+    // Angkatan filter - parameter 'angkatan'
+    if (filters.angkatan && filters.angkatan !== "") {
+      params.angkatan = filters.angkatan;
+    }
+
+    console.log("Fetching with params:", params); // Untuk debugging
+
+    const result = await penggunaService.fetchAll(params);
+
+    if (result.success && result.data) {
+      setData(result.data);
+      setTotalData(result.pagination?.total || 0);
+      setTotalPages(result.pagination?.totalPages || 1);
+    } else {
+      if (result.error) {
+        toast.error(result.error);
+      }
+    }
+  } catch (error) {
+    console.error("Error fetching data:", error);
+    toast.error("Terjadi kesalahan saat mengambil data");
+  } finally {
+    setLoading(false);
+  }
+}, [currentPage, filters]);
 
   // Initial fetch dan refresh data
   useEffect(() => {

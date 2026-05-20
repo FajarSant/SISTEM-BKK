@@ -59,6 +59,7 @@ export function FilterSection({
   }, [angkatan]);
 
   const handleApply = () => {
+    // Kirim semua filter yang sudah dipilih
     onSearchChange(localSearch);
     onFilterChange("peran", localPeran);
     onFilterChange("status", localStatus);
@@ -167,7 +168,7 @@ export function FilterSection({
             </SelectContent>
           </Select>
 
-          {/* Status Filter */}
+          {/* Status Filter - Pastikan value sesuai dengan enum di database */}
           <Select value={localStatus} onValueChange={(v) => setLocalStatus(v || "")}>
             <SelectTrigger className={`${localStatus ? "border-primary" : ""} text-sm h-9 sm:h-10`}>
               <SelectValue placeholder="Status" />
@@ -221,7 +222,7 @@ export function FilterSection({
             )}
             {status && (
               <Badge variant="secondary" className="gap-1 text-xs">
-                Status: {status}
+                Status: {status === "SEKOLAH" ? "Sekolah" : status === "KULIAH" ? "Kuliah" : status === "BEKERJA" ? "Bekerja" : status === "MENGANGGUR" ? "Menganggur" : "Magang"}
                 <X className="h-3 w-3 cursor-pointer hover:text-destructive" onClick={handleClearStatus} />
               </Badge>
             )}

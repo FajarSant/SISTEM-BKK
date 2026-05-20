@@ -78,6 +78,7 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '10');
     const search = searchParams.get('search') || '';
     const peran = searchParams.get('peran');
+    const status = searchParams.get('status'); // <-- TAMBAHKAN INI
     const isActive = searchParams.get('is_active');
     const angkatan = searchParams.get('angkatan');
 
@@ -125,6 +126,11 @@ export async function GET(request: NextRequest) {
 
     if (peran) {
       query = query.eq('peran', peran);
+    }
+
+    // TAMBAHKAN FILTER STATUS
+    if (status) {
+      query = query.eq('status_saat_ini', status);
     }
 
     if (isActive) {
