@@ -335,6 +335,7 @@ export async function PUT(
 // ============================================
 // DELETE - Hapus perusahaan (Admin only)
 // ============================================
+// app/api/perusahaan/[id]/route.ts - Versi dengan CASCADE
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -392,40 +393,38 @@ export async function DELETE(
       );
     }
 
-    // Cek apakah perusahaan memiliki lowongan
-    const { count: lowonganCount, error: countError } = await supabase
+    // Cek jumlah lowongan (untuk informasi response)
+    const { count: lowonganCount } = await supabase
       .from("lowongan")
       .select("id", { count: "exact", head: true })
       .eq("perusahaan_id", id);
 
-    if (countError) {
-      console.error("[API] Check lowongan error:", countError);
-    }
+    // Hapus perusahaan (lowongan akan terhapus otomatis karena CASCADE)
+    const { error: deleteError } = await supabase
+      .from("perusahaan")
+      .delete()
+      .eq("id", id);
 
-    if (lowonganCount && lowonganCount > 0) {
+    if (deleteError) {
+      console.error("[API] Delete error:", deleteError);
       return NextResponse.json(
-        {
-          success: false,
-          message: `Tidak dapat menghapus perusahaan karena masih memiliki ${lowonganCount} lowongan. Hapus lowongan terlebih dahulu.`,
-        },
-        { status: 400 }
-      );
-    }
-
-    // Delete perusahaan
-    const { error } = await supabase.from("perusahaan").delete().eq("id", id);
-
-    if (error) {
-      console.error("[API] Delete error:", error);
-      return NextResponse.json(
-        { success: false, message: "Gagal menghapus perusahaan", error: error.message },
+        { success: false, message: "Gagal menghapus perusahaan", error: deleteError.message },
         { status: 500 }
       );
     }
 
+    // Response sukses
+    const successMessage = lowonganCount && lowonganCount > 0
+      ? `Perusahaan "${existing.nama}" dan ${lowonganCount} lowongan terkait berhasil dihapus`
+      : `Perusahaan "${existing.nama}" berhasil dihapus`;
+
     return NextResponse.json({
       success: true,
-      message: `Perusahaan "${existing.nama}" berhasil dihapus`,
+      message: successMessage,
+      data: {
+        perusahaan_nama: existing.nama,
+        lowongan_terhapus: lowonganCount || 0
+      }
     });
   } catch (error) {
     console.error("[API] DELETE error:", error);

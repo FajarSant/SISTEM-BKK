@@ -10,7 +10,6 @@ import { PerusahaanTable } from "@/components/admin/perusahaan/PerusahaanTable";
 import { PerusahaanForm } from "@/components/admin/perusahaan/PerusahaanForm";
 import { PerusahaanDetail } from "@/components/admin/perusahaan/PerusahaanDetail";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Perusahaan } from "@/types/perusahaan";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -36,8 +35,6 @@ export default function PerusahaanDashboard() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit" | "view">("create");
   const [selectedPerusahaan, setSelectedPerusahaan] = useState<Perusahaan | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const handleCreate = () => {
     setSelectedPerusahaan(null);
@@ -63,18 +60,11 @@ export default function PerusahaanDashboard() {
     }
   };
 
-  const handleDelete = (id: string) => {
-    setDeletingId(id);
-    setDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deletingId) {
-      const success = await deletePerusahaan(deletingId);
-      if (success) {
-        setDeleteDialogOpen(false);
-        setDeletingId(null);
-      }
+  const handleDelete = async (id: string) => {
+    // Langsung panggil deletePerusahaan, konfirmasi sudah di tabel
+    const success = await deletePerusahaan(id);
+    if (success) {
+      refresh();
     }
   };
 
@@ -135,7 +125,7 @@ export default function PerusahaanDashboard() {
           onApply={refresh}
         />
 
-        {/* Table Section */}
+        {/* Table Section - Konfirmasi hapus ada di dalam tabel */}
         <PerusahaanTable
           data={data}
           loading={loading}
@@ -178,24 +168,6 @@ export default function PerusahaanDashboard() {
           )}
         </DialogContent>
       </Dialog>
-
-      {/* Delete Confirmation */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Konfirmasi Hapus</AlertDialogTitle>
-            <AlertDialogDescription>
-              Apakah Anda yakin ingin menghapus perusahaan ini? Tindakan ini tidak dapat dibatalkan.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} className="bg-rose-600 hover:bg-rose-700">
-              Hapus
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

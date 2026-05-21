@@ -1,53 +1,44 @@
-export type StatusPekerjaan = 'mencari_kerja' | 'bekerja' | 'kuliah' | 'wirausaha' | 'tidak_bekerja';
+// src/types/riwayat-status.ts
+export type StatusPekerjaan = 'SEKOLAH' | 'KULIAH' | 'BEKERJA' | 'MENGANGGUR' | 'MAGANG';
 
-export interface CreateRiwayatStatusRequest {
-  pengguna_id: string;
-  status_lama?: StatusPekerjaan;
-  status_baru: StatusPekerjaan;
-  keterangan?: string;
-  
-  // Untuk yang bekerja
+export interface StatusDetail {
   nama_perusahaan?: string;
   posisi?: string;
-  tanggal_mulai_kerja?: Date | string;
-  gaji_perkiraan?: number;
-  
-  // Untuk yang kuliah
-  nama_universitas?: string;
-  jurusan_kuliah?: string;
-  semester?: number;
-  
-  tanggal_mulai?: Date | string;
-  tanggal_selesai?: Date | string | null;
-}
-
-export interface UpdateRiwayatStatusRequest {
-  keterangan?: string;
-  nama_perusahaan?: string;
-  posisi?: string;
-  tanggal_mulai_kerja?: Date | string;
   gaji_perkiraan?: number;
   nama_universitas?: string;
   jurusan_kuliah?: string;
   semester?: number;
-  tanggal_mulai?: Date | string;
-  tanggal_selesai?: Date | string | null;
 }
 
-export interface RiwayatStatusResponse {
-  id: string;
-  pengguna_id: string;
-  status_lama: StatusPekerjaan | null;
-  status_baru: StatusPekerjaan;
-  keterangan: string | null;
-  nama_perusahaan: string | null;
-  posisi: string | null;
-  tanggal_mulai_kerja: string | null;
-  gaji_perkiraan: number | null;
-  nama_universitas: string | null;
-  jurusan_kuliah: string | null;
-  semester: number | null;
+export interface StatusTerbaru {
+  status: StatusPekerjaan;
   tanggal_mulai: string;
   tanggal_selesai: string | null;
-  dibuat_pada: string;
+  detail: StatusDetail | null;
+  keterangan: string | null;
+}
+
+export interface PenggunaWithStatus {
+  id: string;
+  nisn: string;
+  nama: string;
+  email: string;
+  peran: string;
+  telepon: string | null;
+  angkatan: number | null;
+  jurusan: string | null;
+  is_active: boolean;
+  status_saat_ini: StatusPekerjaan;
+  status_terbaru: StatusTerbaru | null;
+}
+
+export interface PenggunaStats {
+  total: number;
+  aktif: number;
+  nonaktif: number;
+  bekerja: number;
+  kuliah: number;
+  sekolah: number;
+  menganggur: number;
+  magang: number;
 }
