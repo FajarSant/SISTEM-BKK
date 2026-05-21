@@ -8,6 +8,8 @@ const DEFAULT_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export type SessionPayload = {
   pengguna_id: string;
+  nama: string;
+  email: string;
   peran: string;
   exp: number;
   iat: number;

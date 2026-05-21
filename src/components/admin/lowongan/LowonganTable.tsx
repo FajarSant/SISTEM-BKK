@@ -160,9 +160,9 @@ export function LowonganTable({
                 <TableCell className="text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <div className="h-8 w-8">
                         <MoreVertical className="h-4 w-4" />
-                      </Button>
+                      </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
                       <DropdownMenuItem onClick={() => onView(lowongan)}>
@@ -213,9 +213,9 @@ export function LowonganTable({
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <div className="h-8 w-8">
                       <MoreVertical className="h-4 w-4" />
-                    </Button>
+                    </div>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onView(lowongan)}>

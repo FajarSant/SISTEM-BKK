@@ -1,11 +1,37 @@
 "use client";
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChevronLeft, ChevronRight, Eye, Edit, Trash2, MoreVertical, Mail, Phone, Building2, Globe, MapPin, Briefcase } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Edit,
+  Trash2,
+  MoreVertical,
+  Mail,
+  Phone,
+  Building2,
+  Globe,
+  MapPin,
+  Briefcase,
+} from "lucide-react";
 import { Perusahaan } from "@/types/perusahaan";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -22,7 +48,12 @@ interface PerusahaanTableProps {
 }
 
 const getInitials = (name: string) => {
-  return name.split(" ").map((word) => word[0]).join("").toUpperCase().slice(0, 2);
+  return name
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
 };
 
 export function PerusahaanTable({
@@ -55,7 +86,10 @@ export function PerusahaanTable({
           </TableHeader>
           <TableBody>
             {data.map((perusahaan) => (
-              <TableRow key={perusahaan.id} className="hover:bg-muted/30 transition-colors">
+              <TableRow
+                key={perusahaan.id}
+                className="hover:bg-muted/30 transition-colors"
+              >
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
@@ -64,7 +98,9 @@ export function PerusahaanTable({
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="font-medium text-foreground">{perusahaan.nama}</p>
+                      <p className="font-medium text-foreground">
+                        {perusahaan.nama}
+                      </p>
                       <p className="text-xs text-muted-foreground truncate max-w-[200px]">
                         {perusahaan.website || "-"}
                       </p>
@@ -76,7 +112,9 @@ export function PerusahaanTable({
                     {perusahaan.email && (
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Mail className="h-3 w-3" />
-                        <span className="truncate max-w-[150px]">{perusahaan.email}</span>
+                        <span className="truncate max-w-[150px]">
+                          {perusahaan.email}
+                        </span>
                       </div>
                     )}
                     {perusahaan.telepon && (
@@ -90,7 +128,11 @@ export function PerusahaanTable({
                 <TableCell>
                   <div className="flex items-center gap-1">
                     <MapPin className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-sm">{perusahaan.alamat ? perusahaan.alamat.split(",")[0] : "-"}</span>
+                    <span className="text-sm">
+                      {perusahaan.alamat
+                        ? perusahaan.alamat.split(",")[0]
+                        : "-"}
+                    </span>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -101,10 +143,10 @@ export function PerusahaanTable({
                 </TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>
-                    <DropdownMenuTrigger >
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <DropdownMenuTrigger>
+                      <div className="h-8 w-8">
                         <MoreVertical className="h-4 w-4" />
-                      </Button>
+                      </div>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
                       <DropdownMenuItem onClick={() => onView(perusahaan)}>
@@ -114,7 +156,10 @@ export function PerusahaanTable({
                         <Edit className="h-4 w-4 mr-2" /> Edit
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => onDelete(perusahaan.id)} className="text-rose-600">
+                      <DropdownMenuItem
+                        onClick={() => onDelete(perusahaan.id)}
+                        className="text-rose-600"
+                      >
                         <Trash2 className="h-4 w-4 mr-2" /> Hapus
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -139,7 +184,9 @@ export function PerusahaanTable({
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="font-semibold text-foreground">{perusahaan.nama}</p>
+                    <p className="font-semibold text-foreground">
+                      {perusahaan.nama}
+                    </p>
                     <div className="flex flex-wrap gap-1 mt-1">
                       <Badge variant="secondary" className="text-xs">
                         {perusahaan.total_lowongan || 0} Lowongan
@@ -148,10 +195,10 @@ export function PerusahaanTable({
                   </div>
                 </div>
                 <DropdownMenu>
-                  <DropdownMenuTrigger >
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <DropdownMenuTrigger>
+                    <div  className="h-8 w-8">
                       <MoreVertical className="h-4 w-4" />
-                    </Button>
+                    </div>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onView(perusahaan)}>
@@ -161,7 +208,10 @@ export function PerusahaanTable({
                       <Edit className="h-4 w-4 mr-2" /> Edit
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => onDelete(perusahaan.id)} className="text-rose-600">
+                    <DropdownMenuItem
+                      onClick={() => onDelete(perusahaan.id)}
+                      className="text-rose-600"
+                    >
                       <Trash2 className="h-4 w-4 mr-2" /> Hapus
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -171,19 +221,25 @@ export function PerusahaanTable({
                 {perusahaan.email && (
                   <div className="flex items-center gap-2 text-xs">
                     <Mail className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-muted-foreground">{perusahaan.email}</span>
+                    <span className="text-muted-foreground">
+                      {perusahaan.email}
+                    </span>
                   </div>
                 )}
                 {perusahaan.telepon && (
                   <div className="flex items-center gap-2 text-xs">
                     <Phone className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-muted-foreground">{perusahaan.telepon}</span>
+                    <span className="text-muted-foreground">
+                      {perusahaan.telepon}
+                    </span>
                   </div>
                 )}
                 {perusahaan.alamat && (
                   <div className="flex items-center gap-2 text-xs">
                     <MapPin className="h-3 w-3 text-muted-foreground" />
-                    <span className="text-muted-foreground line-clamp-2">{perusahaan.alamat}</span>
+                    <span className="text-muted-foreground line-clamp-2">
+                      {perusahaan.alamat}
+                    </span>
                   </div>
                 )}
               </div>
@@ -198,15 +254,29 @@ export function PerusahaanTable({
           Menampilkan {data.length} dari {totalData} data
         </div>
         <div className="flex gap-2 order-1 xs:order-2">
-          <Button variant="outline" size="sm" onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onPageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <div className="flex items-center gap-1">
             <span className="text-sm text-muted-foreground">Halaman</span>
-            <Badge variant="secondary" className="font-mono">{currentPage}</Badge>
-            <span className="text-sm text-muted-foreground">dari {totalPages}</span>
+            <Badge variant="secondary" className="font-mono">
+              {currentPage}
+            </Badge>
+            <span className="text-sm text-muted-foreground">
+              dari {totalPages}
+            </span>
           </div>
-          <Button variant="outline" size="sm" onClick={() => onPageChange(currentPage + 1)} disabled={currentPage === totalPages}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onPageChange(currentPage + 1)}
+            disabled={currentPage === totalPages}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>

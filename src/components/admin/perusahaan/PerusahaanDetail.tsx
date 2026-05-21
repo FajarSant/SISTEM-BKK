@@ -1,12 +1,38 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, MapPin, Mail, Phone, Globe, FileText, Calendar, Briefcase, CheckCircle, XCircle, Edit, Trash2, Copy, Check } from "lucide-react";
+import {
+  Building2,
+  MapPin,
+  Mail,
+  Phone,
+  Globe,
+  FileText,
+  Calendar,
+  Briefcase,
+  CheckCircle,
+  XCircle,
+  Edit,
+  Trash2,
+  Copy,
+  Check,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 import { Perusahaan } from "@/types/perusahaan";
 import { toast } from "sonner";
@@ -27,10 +53,19 @@ const formatDate = (date: string | null) => {
 };
 
 const getInitials = (name: string) => {
-  return name.split(" ").map((word) => word[0]).join("").toUpperCase().slice(0, 2);
+  return name
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
 };
 
-export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDetailProps) {
+export function PerusahaanDetail({
+  perusahaan,
+  onEdit,
+  onDelete,
+}: PerusahaanDetailProps) {
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const handleCopy = async (text: string, label: string) => {
@@ -51,10 +86,17 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
           <p className="text-sm text-gray-900 break-all">{value || "-"}</p>
           {copyable && value && value !== "-" && (
             <Tooltip>
-              <TooltipTrigger >
-                <button onClick={() => handleCopy(value, label)} className="p-1 hover:bg-gray-100 rounded transition-colors cursor-pointer">
-                  {copiedField === label ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3 text-gray-400" />}
-                </button>
+              <TooltipTrigger>
+                <div
+                  onClick={() => handleCopy(value, label)}
+                  className="p-1 hover:bg-gray-100 rounded transition-colors cursor-pointer"
+                >
+                  {copiedField === label ? (
+                    <Check className="h-3 w-3 text-green-500" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-gray-400" />
+                  )}
+                </div>
               </TooltipTrigger>
               <TooltipContent>Salin {label}</TooltipContent>
             </Tooltip>
@@ -82,7 +124,10 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
                 <div>
                   <h2 className="text-xl font-bold">{perusahaan.nama}</h2>
                   <div className="flex items-center gap-2 mt-2">
-                    <Badge variant="outline" className="bg-white/20 text-white border-white/30 gap-1">
+                    <Badge
+                      variant="outline"
+                      className="bg-white/20 text-white border-white/30 gap-1"
+                    >
                       <Briefcase className="h-3 w-3" />
                       {perusahaan.total_lowongan || 0} Lowongan
                     </Badge>
@@ -92,20 +137,26 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
               <div className="flex gap-2">
                 {onEdit && (
                   <Tooltip>
-                    <TooltipTrigger >
-                      <Button variant="ghost" size="icon" className="bg-white/10 hover:bg-white/20 text-white" onClick={onEdit}>
+                    <TooltipTrigger>
+                      <div
+                        className="bg-white/10 hover:bg-white/20 text-white"
+                        onClick={onEdit}
+                      >
                         <Edit className="h-4 w-4" />
-                      </Button>
+                      </div>
                     </TooltipTrigger>
                     <TooltipContent>Edit Perusahaan</TooltipContent>
                   </Tooltip>
                 )}
                 {onDelete && (
                   <Tooltip>
-                    <TooltipTrigger >
-                      <Button variant="ghost" size="icon" className="bg-white/10 hover:bg-rose-500/50 text-white" onClick={onDelete}>
+                    <TooltipTrigger>
+                      <div
+                        className="bg-white/10 hover:bg-rose-500/50 text-white"
+                        onClick={onDelete}
+                      >
                         <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </div>
                     </TooltipTrigger>
                     <TooltipContent>Hapus Perusahaan</TooltipContent>
                   </Tooltip>
@@ -120,19 +171,23 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
           <div className="bg-blue-50 rounded-lg p-3 text-center border border-blue-100">
             <Briefcase className="h-5 w-5 mx-auto mb-1 text-blue-600" />
             <p className="text-xs text-gray-500">Total Lowongan</p>
-            <p className="text-sm font-semibold text-gray-900">{perusahaan.total_lowongan || 0}</p>
+            <p className="text-sm font-semibold text-gray-900">
+              {perusahaan.total_lowongan || 0}
+            </p>
           </div>
           <div className="bg-emerald-50 rounded-lg p-3 text-center border border-emerald-100">
             <CheckCircle className="h-5 w-5 mx-auto mb-1 text-emerald-600" />
             <p className="text-xs text-gray-500">Lowongan Aktif</p>
             <p className="text-sm font-semibold text-gray-900">
-              {perusahaan.lowongan?.filter(l => l.is_active).length || 0}
+              {perusahaan.lowongan?.filter((l) => l.is_active).length || 0}
             </p>
           </div>
           <div className="bg-purple-50 rounded-lg p-3 text-center border border-purple-100">
             <Calendar className="h-5 w-5 mx-auto mb-1 text-purple-600" />
             <p className="text-xs text-gray-500">Bergabung</p>
-            <p className="text-sm font-semibold text-gray-900">{formatDate(perusahaan.dibuat_pada)}</p>
+            <p className="text-sm font-semibold text-gray-900">
+              {formatDate(perusahaan.dibuat_pada)}
+            </p>
           </div>
         </div>
 
@@ -145,12 +200,26 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
             <CardDescription>Detail lengkap data perusahaan</CardDescription>
           </CardHeader>
           <CardContent className="space-y-0 divide-y">
-            <InfoItem icon={Building2} label="Nama Perusahaan" value={perusahaan.nama} copyable />
-            <InfoItem icon={Mail} label="Email" value={perusahaan.email} copyable />
+            <InfoItem
+              icon={Building2}
+              label="Nama Perusahaan"
+              value={perusahaan.nama}
+              copyable
+            />
+            <InfoItem
+              icon={Mail}
+              label="Email"
+              value={perusahaan.email}
+              copyable
+            />
             <InfoItem icon={Phone} label="Telepon" value={perusahaan.telepon} />
             <InfoItem icon={Globe} label="Website" value={perusahaan.website} />
             <InfoItem icon={MapPin} label="Alamat" value={perusahaan.alamat} />
-            <InfoItem icon={FileText} label="Deskripsi" value={perusahaan.deskripsi} />
+            <InfoItem
+              icon={FileText}
+              label="Deskripsi"
+              value={perusahaan.deskripsi}
+            />
           </CardContent>
         </Card>
 
@@ -159,22 +228,35 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
           <Card className="shadow-sm">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-emerald-500" /> Daftar Lowongan
+                <Briefcase className="h-4 w-4 text-emerald-500" /> Daftar
+                Lowongan
               </CardTitle>
-              <CardDescription>Lowongan yang dipublikasikan oleh perusahaan ini</CardDescription>
+              <CardDescription>
+                Lowongan yang dipublikasikan oleh perusahaan ini
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
                 {perusahaan.lowongan.map((job) => (
-                  <div key={job.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div
+                    key={job.id}
+                    className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                  >
                     <div>
                       <p className="font-medium text-gray-900">{job.judul}</p>
                       <div className="flex gap-2 mt-1">
-                        <Badge variant="outline" className="text-xs">{job.tipe_pekerjaan}</Badge>
-                        <span className="text-xs text-gray-500">{job.lokasi}</span>
+                        <Badge variant="outline" className="text-xs">
+                          {job.tipe_pekerjaan}
+                        </Badge>
+                        <span className="text-xs text-gray-500">
+                          {job.lokasi}
+                        </span>
                       </div>
                     </div>
-                    <Badge variant={job.is_active ? "default" : "secondary"} className="text-xs">
+                    <Badge
+                      variant={job.is_active ? "default" : "secondary"}
+                      className="text-xs"
+                    >
                       {job.is_active ? "Aktif" : "Nonaktif"}
                     </Badge>
                   </div>
@@ -192,8 +274,16 @@ export function PerusahaanDetail({ perusahaan, onEdit, onDelete }: PerusahaanDet
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-0 divide-y">
-            <InfoItem icon={Calendar} label="Dibuat Pada" value={formatDate(perusahaan.dibuat_pada)} />
-            <InfoItem icon={Calendar} label="Terakhir Diperbarui" value={formatDate(perusahaan.diperbarui_pada)} />
+            <InfoItem
+              icon={Calendar}
+              label="Dibuat Pada"
+              value={formatDate(perusahaan.dibuat_pada)}
+            />
+            <InfoItem
+              icon={Calendar}
+              label="Terakhir Diperbarui"
+              value={formatDate(perusahaan.diperbarui_pada)}
+            />
           </CardContent>
         </Card>
       </div>
