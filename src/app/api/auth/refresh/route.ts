@@ -30,6 +30,8 @@ export async function POST(req: NextRequest) {
     // Buat token baru
     const newToken = createSessionToken({
       pengguna_id: session.pengguna_id,
+      nama: session.nama,
+      email: session.email,
       peran: session.peran,
     });
 

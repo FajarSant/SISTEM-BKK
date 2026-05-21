@@ -43,6 +43,8 @@ export async function POST(req: NextRequest) {
     
     const sessionToken = createSessionToken({
       pengguna_id: user.user_id,
+      nama: user.nama,
+      email: user.email,
       peran: user.peran,
     });
 

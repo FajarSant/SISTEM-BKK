@@ -8,10 +8,12 @@ import { createSessionToken, verifySessionToken, SESSION_COOKIE_NAME, type Sessi
 /**
  * Set session cookie setelah user berhasil login
  * @param pengguna_id - ID pengguna dari database
- * @param peran - Role pengguna (USER, ADMIN, PERUSAHAAN)
+ * @param nama - Nama pengguna
+ * @param email - Email pengguna
+ * @param peran - Role pengguna (admin, siswa, alumni)
  */
-export async function setSessionCookie(pengguna_id: string, peran: string) {
-  const token = createSessionToken({ pengguna_id, peran });
+export async function setSessionCookie(pengguna_id: string, nama: string, email: string, peran: string) {
+  const token = createSessionToken({ pengguna_id, nama, email, peran });
   const cookieStore = await cookies();
   
   cookieStore.set(SESSION_COOKIE_NAME, token, {
@@ -83,6 +85,24 @@ export async function getCurrentUserId(): Promise<string | null> {
 }
 
 /**
+ * Get current user name
+ * @returns user name atau null
+ */
+export async function getCurrentUserName(): Promise<string | null> {
+  const session = await getSession();
+  return session?.nama || null;
+}
+
+/**
+ * Get current user email
+ * @returns user email atau null
+ */
+export async function getCurrentUserEmail(): Promise<string | null> {
+  const session = await getSession();
+  return session?.email || null;
+}
+
+/**
  * Get current user role
  * @returns role atau null
  */
@@ -97,7 +117,7 @@ export async function getCurrentUserRole(): Promise<string | null> {
  */
 export async function isAdmin(): Promise<boolean> {
   const session = await getSession();
-  return session?.peran === 'ADMIN' || session?.peran === 'admin';
+  return session?.peran === 'admin' || session?.peran === 'ADMIN';
 }
 
 /**
@@ -109,7 +129,7 @@ export async function refreshSession(): Promise<boolean> {
   if (!session) return false;
   
   // Buat session baru dengan data yang sama
-  await setSessionCookie(session.pengguna_id, session.peran);
+  await setSessionCookie(session.pengguna_id, session.nama, session.email, session.peran);
   return true;
 }
 
