@@ -150,7 +150,7 @@ export function UserDropdown({ user }: UserDropdownProps) {
 
           {user.peran === 'admin' && (
             <Link
-              href="/admin"
+              href="/admin/dashboard"
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors border-t mt-1 pt-2"
             >

@@ -162,7 +162,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                   className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition-all duration-300"
                   
                 >
-                  <Link href="/dashboard">Dashboard</Link>
+                  <Link href="/admin/dashboard">Dashboard</Link>
                 </Button>
 
                 <Button
