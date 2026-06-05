@@ -9,6 +9,8 @@ import {
   User,
   LayoutDashboard,
   Settings,
+  Briefcase,
+  Bookmark,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -102,11 +104,13 @@ export function MobileNav({ navLinks, pathname, user }: MobileNavProps) {
     return user?.email?.charAt(0).toUpperCase() || "U";
   };
 
+  // Cek apakah user adalah admin
+  const isAdmin = user?.peran === "admin" || user?.role === "admin" || user?.peran === "Admin";
+
   return (
     <div className="md:hidden">
       <Sheet>
-        {/* ✅ FIX: Hapus Button, gunakan div biasa sebagai trigger */}
-        <SheetTrigger >
+        <SheetTrigger>
           <div className="inline-flex items-center justify-center rounded-md h-9 w-9 hover:bg-accent hover:text-accent-foreground cursor-pointer transition-colors">
             <Menu className="h-5 w-5" />
             <span className="sr-only">Open menu</span>
@@ -146,7 +150,7 @@ export function MobileNav({ navLinks, pathname, user }: MobileNavProps) {
                       {user.email}
                     </span>
                     <span className="text-xs text-primary/70 mt-0.5 capitalize">
-                      {user.role || "User"}
+                      {user.peran || user.role || "User"}
                     </span>
                   </div>
                 </div>
@@ -154,13 +158,17 @@ export function MobileNav({ navLinks, pathname, user }: MobileNavProps) {
             )}
 
             {/* Navigation */}
-            <nav className="flex-1 p-4">
+            <nav className="flex-1 overflow-y-auto p-4">
               <div className="flex flex-col gap-1">
+                {/* Menu Utama */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-3">
+                  Menu Utama
+                </p>
                 {navLinks.map((link) => {
                   const isActive = pathname === link.href;
 
                   return (
-                    <SheetClose key={link.name} >
+                    <SheetClose key={link.name}>
                       <Link
                         href={link.href}
                         className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
@@ -179,38 +187,87 @@ export function MobileNav({ navLinks, pathname, user }: MobileNavProps) {
                 })}
               </div>
 
-              {/* User menu */}
+              {/* Menu untuk User yang sudah login */}
               {user && (
                 <>
                   <Separator className="my-4" />
                   <div className="flex flex-col gap-1">
-                    <SheetClose >
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-3">
+                      Manajemen Lamaran
+                    </p>
+                    
+                    {/* Lamaran Saya */}
+                    <SheetClose>
+                      <Link
+                        href="/applications"
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent transition-all"
+                      >
+                        <Briefcase className="h-4 w-4" />
+                        Lamaran Saya
+                      </Link>
+                    </SheetClose>
+
+                    {/* Lowongan Tersimpan */}
+                    <SheetClose>
+                      <Link
+                        href="/saved-jobs"
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent transition-all"
+                      >
+                        <Bookmark className="h-4 w-4" />
+                        Lowongan Tersimpan
+                      </Link>
+                    </SheetClose>
+                  </div>
+
+                  {/* Menu Admin (hanya untuk admin) */}
+                  {isAdmin && (
+                    <>
+                      <Separator className="my-4" />
+                      <div className="flex flex-col gap-1">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-3">
+                          Admin Panel
+                        </p>
+                        
+                        {/* Dashboard Admin */}
+                        <SheetClose>
+                          <Link
+                            href="/admin/dashboard"
+                            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent transition-all"
+                          >
+                            <LayoutDashboard className="h-4 w-4" />
+                            Dashboard Admin
+                          </Link>
+                        </SheetClose>
+
+                        {/* Pengaturan */}
+                        <SheetClose>
+                          <Link
+                            href="/admin/settings"
+                            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent transition-all"
+                          >
+                            <Settings className="h-4 w-4" />
+                            Pengaturan
+                          </Link>
+                        </SheetClose>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Menu Profile */}
+                  <Separator className="my-4" />
+                  <div className="flex flex-col gap-1">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-3">
+                      Akun Saya
+                    </p>
+                    
+                    {/* Profile */}
+                    <SheetClose>
                       <Link
                         href="/profile"
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent"
+                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent transition-all"
                       >
                         <User className="h-4 w-4" />
-                        Profile
-                      </Link>
-                    </SheetClose>
-
-                    <SheetClose >
-                      <Link
-                        href="/dashboard"
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent"
-                      >
-                        <LayoutDashboard className="h-4 w-4" />
-                        Dashboard
-                      </Link>
-                    </SheetClose>
-
-                    <SheetClose >
-                      <Link
-                        href="/settings"
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-accent"
-                      >
-                        <Settings className="h-4 w-4" />
-                        Pengaturan
+                        Profil Saya
                       </Link>
                     </SheetClose>
                   </div>
@@ -231,7 +288,7 @@ export function MobileNav({ navLinks, pathname, user }: MobileNavProps) {
                   Logout
                 </Button>
               ) : (
-                <SheetClose >
+                <SheetClose>
                   <Link href="/login">
                     <Button variant="outline" className="w-full">
                       Masuk

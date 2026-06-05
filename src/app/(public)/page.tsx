@@ -7,6 +7,8 @@ import { TestimonialsSection } from "@/components/home/TestimonialsSection";
 import { HowItWorksSection } from "@/components/home/HowItWorksSection";
 import { CTASection } from "@/components/home/CTASection";
 import { Footer } from "@/components/home/Footer";
+import { StudyTrackerTable } from "@/components/home/StudyTrackerTable";
+import { Badge } from "@/components/ui/badge";
 
 // ✅ Tambahkan konfigurasi ISR
 export const revalidate = 60;
@@ -130,6 +132,26 @@ export default function Home() {
       <main className="flex-1">
         <HeroSection statsData={memoizedStats} />
         <PartnersSection partners={memoizedPartners} />
+        
+        {/* Study Tracker Section */}
+        <section className="py-24 bg-white dark:bg-slate-900">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-12">
+              <Badge variant="outline" className="mb-4 text-sm">
+                Tracker Studi & Karir
+              </Badge>
+              <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4">
+                Pantau Perkembangan Alumni & Siswa
+              </h2>
+              <p className="text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
+                Lacak status terkini dari alumni dan siswa, baik mereka sedang bekerja, 
+                kuliah, atau melanjutkan pendidikan
+              </p>
+            </div>
+            <StudyTrackerTable />
+          </div>
+        </section>
+
         <TestimonialsSection testimonials={memoizedTestimonials} />
         <HowItWorksSection steps={memoizedSteps} />
 

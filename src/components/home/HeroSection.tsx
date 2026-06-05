@@ -28,23 +28,23 @@ const iconMap = {
 // Animation variants untuk muncul dari bawah
 const fadeInUp: Variants = {
   hidden: { opacity: 0, y: 50 },
-  visible: { 
-    opacity: 1, 
+  visible: {
+    opacity: 1,
     y: 0,
     transition: {
       duration: 0.7,
-      ease: [0.25, 0.1, 0.25, 1]
-    }
-  }
+      ease: [0.25, 0.1, 0.25, 1],
+    },
+  },
 };
 
 const staggerContainer: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { 
+    transition: {
       staggerChildren: 0.15,
-      delayChildren: 0.2
+      delayChildren: 0.2,
     },
   },
 };
@@ -53,9 +53,9 @@ const statsStaggerContainer: Variants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { 
+    transition: {
       staggerChildren: 0.1,
-      delayChildren: 0.5
+      delayChildren: 0.5,
     },
   },
 };
@@ -108,7 +108,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
           </motion.div>
 
           {/* title */}
-          <motion.h1 
+          <motion.h1
             variants={fadeInUp}
             className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white leading-tight"
           >
@@ -120,7 +120,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
           </motion.h1>
 
           {/* subtitle */}
-          <motion.p 
+          <motion.p
             variants={fadeInUp}
             className="mt-6 text-base sm:text-lg text-slate-200 max-w-2xl mx-auto lg:mx-0 leading-relaxed"
           >
@@ -129,7 +129,7 @@ export function HeroSection({ statsData }: HeroSectionProps) {
           </motion.p>
 
           {/* buttons */}
-          <motion.div 
+          <motion.div
             variants={fadeInUp}
             className="flex flex-col sm:flex-row gap-4 mt-10 justify-center lg:justify-start"
           >
@@ -137,22 +137,9 @@ export function HeroSection({ statsData }: HeroSectionProps) {
               <>
                 <Button
                   size="lg"
-                  className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition-all duration-300 shadow-lg hover:shadow-xl"
-                  
+                  className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition-all duration-300"
                 >
-                  <Link href="/login" className="flex items-center gap-2">
-                    Masuk
-                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </Button>
-
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="h-14 px-8 rounded-2xl bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 hover:scale-105 transition-all duration-300"
-                  
-                >
-                  <Link href="/register">Daftar Gratis</Link>
+                  <Link href="/lowongan">Cari Lowongan</Link>{" "}
                 </Button>
               </>
             ) : (
@@ -160,18 +147,8 @@ export function HeroSection({ statsData }: HeroSectionProps) {
                 <Button
                   size="lg"
                   className="h-14 px-8 rounded-2xl font-bold bg-primary hover:scale-105 transition-all duration-300"
-                  
                 >
-                  <Link href="/admin/dashboard">Dashboard</Link>
-                </Button>
-
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="h-14 px-8 rounded-2xl bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20 hover:scale-105 transition-all duration-300"
-                  
-                >
-                  <Link href="/lowongan">Cari Lowongan</Link>
+                  <Link href="/lowongan">Cari Lowongan</Link>{" "}
                 </Button>
               </>
             )}
@@ -184,32 +161,36 @@ export function HeroSection({ statsData }: HeroSectionProps) {
             initial="hidden"
             animate="visible"
           >
-            {statsData && statsData.map((stat, i) => {
-              const IconComponent = iconMap[stat.icon as keyof typeof iconMap];
-              return (
-                <motion.div
-                  key={i}
-                  variants={fadeInUp}
-                  className="text-center"
-                >
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="p-2 rounded-xl bg-white/10 backdrop-blur-sm">
-                      {IconComponent && (
-                        <IconComponent className={`w-5 h-5 sm:w-6 sm:h-6 ${stat.color}`} />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xl sm:text-2xl md:text-3xl font-black text-white">
-                        {stat.value}
+            {statsData &&
+              statsData.map((stat, i) => {
+                const IconComponent =
+                  iconMap[stat.icon as keyof typeof iconMap];
+                return (
+                  <motion.div
+                    key={i}
+                    variants={fadeInUp}
+                    className="text-center"
+                  >
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="p-2 rounded-xl bg-white/10 backdrop-blur-sm">
+                        {IconComponent && (
+                          <IconComponent
+                            className={`w-5 h-5 sm:w-6 sm:h-6 ${stat.color}`}
+                          />
+                        )}
                       </div>
-                      <div className="text-xs sm:text-sm text-slate-300 uppercase tracking-wider mt-1 font-medium">
-                        {stat.label}
+                      <div>
+                        <div className="text-xl sm:text-2xl md:text-3xl font-black text-white">
+                          {stat.value}
+                        </div>
+                        <div className="text-xs sm:text-sm text-slate-300 uppercase tracking-wider mt-1 font-medium">
+                          {stat.label}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </motion.div>
-              );
-            })}
+                  </motion.div>
+                );
+              })}
           </motion.div>
         </motion.div>
       </div>
